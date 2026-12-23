@@ -1,0 +1,313 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pharmed</title>
+<meta name="claude:search" content="Pharmed : carte zoomable des médicaments de la nomenclature algérienne pour étudiants en médecine, en français. Liens entre médicaments voisins, marques, formes, dosages, mécanismes, cartes mémoire et QCM.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* écran unique : barre fine, carte plein cadre, contrôles flottants, fiche en feuille */
+:root{--bg:#F8F8F6;--fg:#17211E;--mut:#69766F;--line:#E5E8E5;--card:#FFFFFF;--soft:#EFF1EE;--glass:rgba(255,255,255,.82);--acc:#14523F;--onacc:#FFFFFF;--warn:#8A3B12;--warnbg:#FBEDE1;--shadow:0 1px 2px rgba(20,33,29,.05),0 8px 28px rgba(20,33,29,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0C100F;--fg:#E9EEEB;--mut:#8E9C95;--line:#232C29;--card:#141A18;--soft:#1A2220;--glass:rgba(22,29,27,.82);--acc:#85D1B3;--onacc:#0C100F;--warn:#F3B48C;--warnbg:#2E1E18;--shadow:0 8px 28px rgba(0,0,0,.45);color-scheme:dark}}
+@media(max-width:380px){.tools{flex-wrap:wrap}.tools .search{flex:1 1 100%}#brand-mode{margin-left:auto}}
+:root[data-theme=dark]{--bg:#0C100F;--fg:#E9EEEB;--mut:#8E9C95;--line:#232C29;--card:#141A18;--soft:#1A2220;--glass:rgba(22,29,27,.82);--acc:#85D1B3;--onacc:#0C100F;--warn:#F3B48C;--warnbg:#2E1E18;--shadow:0 8px 28px rgba(0,0,0,.45);color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:14px/1.55 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:500;margin:0;text-wrap:balance}h1{font-size:21px;letter-spacing:-.01em}h2{font-size:26px;line-height:1.2;letter-spacing:-.015em}h3{font:600 11px/1.4 Inter,system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:22px 0 8px}p{margin:6px 0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s}button:active{transform:scale(.97)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.muted{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-block:10px;position:relative;z-index:5;border-bottom:1px solid var(--line);transition:transform .22s ease-out}
+body.med-selected header{position:absolute;top:0;left:0;right:0;background:var(--bg);box-shadow:var(--shadow)}
+body.header-hidden header{transform:translateY(-110%);pointer-events:none}
+.top{display:flex;align-items:center;gap:8px}.top h1{margin-right:auto}
+.seg{display:flex;background:var(--soft);border-radius:99px;padding:3px}
+.seg button{border:0;background:none;border-radius:99px;padding:5px 13px;font-weight:500;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.icon{width:34px;height:34px;padding:0;display:grid;place-items:center;border:0;border-radius:99px;background:var(--soft)}
+:root .i-sun{display:none}:root[data-theme=dark] .i-sun{display:block}:root[data-theme=dark] .i-moon{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .i-sun{display:block}:root:not([data-theme=light]) .i-moon{display:none}}
+.tools{display:flex;gap:8px}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:0 12px;color:var(--mut);border:1px solid transparent}
+.search:focus-within{border-color:var(--acc);background:var(--card)}
+.search input{flex:1;min-width:0;border:0;background:none;outline:0;padding:10px 0;color:var(--fg)}
+#ci{width:122px;flex:none;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 10px;font-weight:500}
+#brand-mode{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px;font-size:12px;font-weight:500}
+.switch-track{width:28px;height:16px;border-radius:99px;background:var(--line);display:flex;align-items:center;padding:2px;transition:background-color .15s}
+.switch-track i{width:12px;height:12px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+#brand-mode[aria-checked=true] .switch-track{background:var(--acc)}
+#brand-mode[aria-checked=true] .switch-track i{transform:translateX(12px)}
+#res{position:absolute;top:calc(100% + 6px);left:16px;right:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);max-height:52vh;overflow:auto}
+.hit{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px}.hit:last-child{border:0}.hit:hover{background:var(--soft)}.hit span{display:block;color:var(--mut);font-size:12px}
+#v-map{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;contain:strict}canvas:active{cursor:grabbing}
+#jump{position:absolute;top:0;left:0;right:0;display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}#jump::-webkit-scrollbar{display:none}body.med-selected #jump{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(10px);border-radius:99px;padding:5px 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+#zoom{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:56px;display:grid;justify-items:center;gap:2px;padding:4px;border-radius:99px;background:var(--glass);backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:var(--shadow)}
+#zoom button{width:32px;height:32px;padding:0;border:0;background:none;border-radius:99px;font-size:17px;display:grid;place-items:center}#zoom button:hover{background:var(--soft)}
+#slider{writing-mode:vertical-lr;direction:rtl;height:96px;width:18px;accent-color:var(--acc)}
+#legend{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:12px;display:flex;gap:12px;padding:6px 12px;border-radius:99px;background:var(--glass);backdrop-filter:blur(10px);border:1px solid var(--line);font-size:12px}
+#legend span{display:flex;align-items:center;gap:5px}#legend i{width:9px;height:9px;border-radius:50%}
+#fiche{position:absolute;left:0;right:0;bottom:0;max-height:50%;overflow:auto;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.16);padding-bottom:28px;max-width:640px;margin:auto;animation:up .22s ease-out;transition:transform .22s ease-out}
+#fiche.tall{max-height:100%}@keyframes up{from{transform:translateY(24px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body.fiche-hidden #fiche{transform:translateY(110%);pointer-events:none}
+#restore-header,#restore-fiche{position:absolute;z-index:4;border:1px solid var(--line);border-radius:99px;background:var(--glass);backdrop-filter:blur(14px);box-shadow:var(--shadow);padding:9px 14px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:7px;min-height:40px}
+#restore-header::before,#restore-fiche::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc)}
+#restore-header{top:12px;left:max(12px,env(safe-area-inset-left,0px))}
+#restore-fiche{right:max(12px,env(safe-area-inset-right,0px));bottom:12px}
+body:not(.header-hidden) #restore-header,body:not(.fiche-hidden) #restore-fiche{display:none}
+.panel-hide{border:0;background:var(--soft);border-radius:99px;width:30px;height:30px;padding:0;flex:none}
+body:not(.med-selected) #hide-header{display:none}
+.sheet{position:sticky;top:0;background:var(--card);display:flex;align-items:center;gap:6px;padding:10px 0 8px;z-index:1}
+.sheet .crumb{margin-right:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);min-width:0}
+.sheet .crumb::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.sheet button{border:0;background:var(--soft);border-radius:99px;height:30px;min-width:30px;padding:0 11px;font-size:12px;font-weight:500}
+.nb{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 0;align-items:center}
+.nb i{height:4px;border-radius:3px;background:linear-gradient(90deg,var(--c) var(--w),var(--soft) var(--w))}.nb small{display:block;color:var(--mut);font-size:12px}
+.br{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;margin:0;padding:8px 0;border-bottom:1px solid var(--line);color:var(--mut)}.br b{grid-column:1;grid-row:1;color:var(--fg);font-weight:600}
+.br .brand-image-link{grid-column:2;grid-row:1;justify-self:end;margin:0;font-size:11px;text-decoration:none;color:var(--acc)}.br .brand-dose{grid-column:1/-1;grid-row:2;font-size:12px}
+.flag{display:inline-block;border-radius:99px;padding:3px 10px;margin:4px 6px 4px 0;font-size:12px;font-weight:600}.flag.ci{background:#B3261E;color:#fff}.flag.pr{background:var(--warnbg);color:var(--warn)}
+.warn{background:var(--warnbg);color:var(--warn);padding:10px 13px;border-radius:12px}
+.chain{list-style:none;padding:0;margin:0}.chain li{background:var(--soft);border-radius:10px;padding:8px 13px}
+.chain li+li{margin-top:18px;position:relative}.chain li+li::before{content:"↓";position:absolute;top:-20px;left:13px;color:var(--mut)}
+#v-train{flex:1;min-height:0;overflow:auto;padding-block:20px 36px}
+#v-todo{flex:1;min-height:0;overflow:auto;padding-block:20px 36px}
+#train{display:grid;gap:14px;max-width:560px;margin:auto}
+#todo{display:grid;gap:12px;max-width:560px;margin:auto}
+.todo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.todo-panel{position:relative;overflow:hidden;min-height:112px;display:grid;align-content:space-between;gap:12px;text-align:left;padding:15px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
+.todo-panel::before{content:"";position:absolute;width:84px;height:84px;border-radius:50%;right:-24px;top:-30px;background:var(--c,var(--acc));opacity:.12}
+.todo-panel b,.todo-panel small,.todo-panel .todo-count{position:relative}.todo-panel b{font:500 19px/1.2 Fraunces,Georgia,serif}.todo-panel small{display:block;color:var(--mut);font-size:12px}.todo-panel .todo-count{font-size:12px;color:var(--mut);font-weight:500}
+.todo-head{display:flex;align-items:center;gap:10px}.todo-back{border:1px solid var(--line);background:var(--card);border-radius:99px;width:36px;height:36px;padding:0;font-size:18px}.todo-crumb{color:var(--mut);font-size:12px}.todo-section{display:grid;gap:8px}.todo-section h3{margin:8px 0 0}.todo-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.todo-actions{display:flex;gap:6px;margin-left:auto}.todo-actions .btn{padding:6px 10px;font-size:12px}.todo-item>span{flex:1;min-width:90px}
+.todo-item input{width:18px;height:18px;accent-color:var(--acc);flex:none}.todo-item span{min-width:0}.todo-item small{display:block;color:var(--mut)}.todo-item.done span{text-decoration:line-through;color:var(--mut)}
+select#sg,select#ss{width:100%;padding:12px 13px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 18px;font-weight:500}
+.btn.primary{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.stat{font:500 34px/1.1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+progress{width:100%;height:6px;border:0;border-radius:9px;overflow:hidden;background:var(--soft);accent-color:var(--acc);-webkit-appearance:none;appearance:none}
+progress::-webkit-progress-bar{background:var(--soft)}progress::-webkit-progress-value{background:var(--acc)}progress::-moz-progress-bar{background:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;min-height:190px;box-shadow:var(--shadow)}
+.opt{width:100%;text-align:left;padding:13px 15px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.opt.good{box-shadow:inset 0 0 0 2px var(--acc)}.opt.bad{background:var(--warnbg);color:var(--warn)}.opt:disabled{opacity:1;transform:none}
+.personal{padding:17px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,var(--card),var(--soft));box-shadow:var(--shadow)}.personal-top{display:flex;align-items:baseline;gap:8px;justify-content:space-between}.personal-top b{font:500 20px/1.2 Fraunces,Georgia,serif}.personal-top strong{font:500 24px/1 Fraunces,Georgia,serif;color:var(--acc);font-variant-numeric:tabular-nums}.personal progress{height:9px;margin:10px 0 4px}.personal-stats{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mut);font-size:12px}.percent{font-variant-numeric:tabular-nums;font-weight:600;color:var(--fg)}.todo-count strong{color:var(--acc)}
+.priority-brand{color:var(--acc)}.priority-brand::before{content:"★";display:inline-block;margin-right:5px;color:#D9A300;font-size:13px}.priority-legend{color:var(--mut);font-size:12px}
+</style>
+<header class="pad">
+<div class="top"><h1>Pharmed</h1><div class="seg"><button data-v="map" aria-pressed="true">Carte</button><button data-v="train" aria-pressed="false">Mémoriser</button><button data-v="todo" aria-pressed="false">À faire</button></div>
+<button class="panel-hide" id="hide-header" type="button" aria-label="Masquer l’en-tête" title="Balayer vers le haut pour masquer">↑</button>
+<button class="icon" id="theme" aria-label="Basculer le mode sombre"><svg class="ic i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="ic i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.500 17.5 5 19"/></svg></button></div>
+<div class="tools"><label class="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="DCI ou générique" aria-label="Rechercher une DCI ou un générique" autocomplete="off"></label><button id="brand-mode" type="button" role="switch" aria-checked="false" aria-label="Afficher les génériques sur la carte" title="Afficher jusqu'à deux génériques par DCI ; ouvrez la fiche pour la liste complète"><span class="switch-track" aria-hidden="true"><i></i></span>Génériques</button><select id="ci" aria-label="Signaler les contre-indications sur la carte"><option value="">⚠ Alertes</option></select></div>
+<div id="res" hidden></div>
+</header>
+<main id="v-map">
+<canvas id="cv" aria-label="Carte des médicaments. Utilisez la recherche pour ouvrir une fiche."></canvas>
+<div id="jump" class="pad"></div>
+<div id="zoom"><button id="zin" aria-label="Zoomer">+</button><input id="slider" type="range" min="0" max="100" value="0" aria-label="Niveau de zoom"><button id="zout" aria-label="Dézoomer">−</button><button id="home" aria-label="Vue d'ensemble">⌂</button></div>
+<div id="legend" hidden><span><i style="background:#D32F2F"></i>Contre-indiqué</span><span><i style="background:#E8960C"></i>Prudence</span></div>
+<button id="restore-header" type="button" aria-label="Afficher la recherche">⌕ Recherche</button><button id="restore-fiche" type="button" aria-label="Afficher la description">↑ Description</button>
+<div id="fiche" class="pad" hidden></div>
+</main>
+<main id="v-train" class="pad" hidden><div id="train"></div></main>
+<main id="v-todo" class="pad" hidden><div id="todo"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="effets.js"></script>
+<script>
+try{const t=localStorage.getItem("pharmed-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
+const $=s=>document.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n==="on"?e.addEventListener("click",v):e.setAttribute(n,v);e.append(...k.filter(x=>x!=null));return e};
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+let box={};try{box=JSON.parse(localStorage.getItem("pharmed2")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("pharmed2",JSON.stringify(box))}catch(e){}};
+$("#train").append("Chargement…");
+fetch("data.json").then(r=>r.json()).then(start).catch(()=>{$("#jump").textContent="Les données n'ont pas pu être chargées. Rechargez la page."});
+
+function start(D){
+const G=D.g.map(([name,c],i)=>({i,name,c})),S=D.s.map(([g,name,chain],i)=>({i,G:G[g],name,chain,m:[]}));
+const drugs=D.d.map(([name,s,forms,loc,n,w,alias=[],flags=[]])=>{const brands=[...new Map(forms.flatMap(f=>f[1].map(b=>b[0])).map(b=>[norm(b),b])).values()];const m={name,S:S[s],G:S[s].G,forms,loc,n,w,alias,flags,brands,id:name+"|"+S[s].name,parts:norm(name).split(" + ")};m.hay=norm(name+" "+brands.concat(alias).join(" "));S[s].m.push(m);return m});
+/* ---------- disposition ---------- */
+const tree={children:G.map(g=>({g,children:S.filter(s=>s.G===g).map(s=>({s,children:s.m.map(m=>({m}))}))})).filter(x=>x.children.length)};
+const root=d3.hierarchy(tree).sum(d=>d.m?1:0).sort((a,b)=>b.value-a.value);
+d3.pack().size([2000,2000]).padding(n=>n.depth===0?26:n.depth===1?9:5)(root);
+const gn=root.children,sn=gn.flatMap(g=>g.children),leaves=root.leaves();
+leaves.forEach(l=>l.data.m.node=l);
+/* ---------- dessin ---------- */
+const cv=$("#cv"),ctx=cv.getContext("2d");let W=0,H=0,s0=1,T=d3.zoomIdentity,sel=null,near=[],raf=0,CI="",showBrands=false;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const redraw=()=>{if(!raf)raf=requestAnimationFrame(draw)};
+const sx=x=>T.x+T.k*x*s0,sy=y=>T.y+T.k*y*s0;
+function draw(){raf=0;const r=devicePixelRatio||1,k=T.k*s0,fg=css("--fg"),bg=css("--bg"),mut=css("--mut");
+ ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,W,H);
+ const wash=ctx.createRadialGradient(W*.5,H*.44,Math.min(W,H)*.08,W*.5,H*.44,Math.max(W,H)*.78);wash.addColorStop(0,css("--card"));wash.addColorStop(1,bg);ctx.fillStyle=wash;ctx.fillRect(0,0,W,H);
+ const seen=n=>{const x=sx(n.x),y=sy(n.y),q=n.r*k;return x+q>0&&x-q<W&&y+q>0&&y-q<H};
+ const circle=(x,y,q)=>{ctx.beginPath();ctx.arc(x,y,q,0,7)};
+ for(const n of gn){if(!seen(n))continue;ctx.fillStyle=ctx.strokeStyle=n.data.g.c;circle(sx(n.x),sy(n.y),n.r*k);ctx.globalAlpha=.11;ctx.fill();ctx.globalAlpha=.32;ctx.stroke()}
+ for(const n of sn){if(!seen(n)||n.r*k<6)continue;ctx.fillStyle=ctx.strokeStyle=n.parent.data.g.c;circle(sx(n.x),sy(n.y),n.r*k);ctx.globalAlpha=.1;ctx.fill();ctx.globalAlpha=.24;ctx.stroke();
+  if(!sel&&n.r*k>55){ctx.globalAlpha=.22;ctx.beginPath();const c=n.children;for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++)if(Math.hypot(c[i].x-c[j].x,c[i].y-c[j].y)<(c[i].r+c[j].r)*1.5){ctx.moveTo(sx(c[i].x),sy(c[i].y));ctx.lineTo(sx(c[j].x),sy(c[j].y))}ctx.stroke()}}
+ if(sel){const a=sel.node,x=sx(a.x),y=sy(a.y);ctx.strokeStyle=fg;for(const {m,v}of near){const b=m.node,u=sx(b.x),w=sy(b.y);ctx.globalAlpha=.25+v*.45;ctx.lineWidth=.6+v*1.4;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo((x+u)/2+(w-y)*.18,(y+w)/2-(u-x)*.18,u,w);ctx.stroke()}ctx.lineWidth=1}
+ const lit=new Set(near.map(n=>n.m));
+ for(const n of leaves){if(!seen(n))continue;const m=n.data.m;ctx.globalAlpha=!sel||m===sel||lit.has(m)?1:.22;const fl=CI&&m.flags.find(f=>f[0]===CI);if(CI&&!fl)ctx.globalAlpha=.18;ctx.fillStyle=fl?(fl[1]==="ci"?"#D32F2F":"#E8960C"):m.G.c;circle(sx(n.x),sy(n.y),Math.max(1.2,Math.min(n.r*k*.55,11)));ctx.fill();if(m===sel){ctx.strokeStyle=fg;ctx.lineWidth=2.5;circle(sx(n.x),sy(n.y),Math.min(n.r*k*.55,11)+4);ctx.stroke();ctx.lineWidth=1}}
+ ctx.globalAlpha=1;
+ /* textes, sans chevauchement */
+ const used=[];ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";
+ function text(t,x,y,size,weight,color,force){ctx.font=`${weight} ${size}px Inter,system-ui,sans-serif`;const w=ctx.measureText(t).width+4;if(x>0&&x<W)x=Math.max(w/2+2,Math.min(W-w/2-2,x));const b=[x-w/2,y-size*.65,x+w/2,y+size*.65];
+  if(!force&&used.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))return false;used.push(b);ctx.strokeStyle=bg;ctx.lineWidth=3.5;ctx.strokeText(t,x,y);ctx.fillStyle=color;ctx.fillText(t,x,y);ctx.lineWidth=1;return true}
+ const cut=t=>t.length>30?t.slice(0,28)+"…":t;
+ const dot=n=>sy(n.y)+Math.min(n.r*k*.55,11)+9;
+ const drugLabel=(m,n,y,size,weight,force=false)=>{if(showBrands&&m.brands.length){const brands=m.brands.slice(0,2).join(" · ")+(m.brands.length>2?` +${m.brands.length-2}`:"");text(cut(brands),sx(n.x),y-15,9,500,mut)}text(cut(m.name),sx(n.x),y,size,weight,fg,force)};
+ if(sel){const a=sel.node;drugLabel(sel,a,dot(a)+3,13,600,true);for(const{m}of near)if(k*m.node.r>4)drugLabel(m,m.node,dot(m.node),11,600)}
+ const title=(n,label,size,color)=>{if(!seen(n))return;const q=n.r*k;let x=sx(n.x),y=sy(n.y);if(q>W*.55){y=Math.max(58,y-q+22);x=Math.min(W-80,Math.max(80,x))}else y-=Math.min(q*.72,q-8);text(label,x,y,size,600,color)};
+ for(const n of gn)if(n.r*k>16&&n.r*k<W*1.3)title(n,n.data.g.name,n.r*k>60?14:11,fg);
+ for(const n of sn)if(n.r*k>34&&n.r*k<W*1.3)title(n,n.data.s.name,11,n.parent.data.g.c===""?mut:fg);
+ for(const n of leaves)if(n.r*k>9&&seen(n)&&n.data.m!==sel)drugLabel(n.data.m,n,dot(n),11,400);
+}
+/* ---------- zoom ---------- */
+$("#ci").append(...["Grossesse","Enfant","Rein","Foie","Cœur","Asthme","Somnolence","Soleil"].map(x=>el("option",{value:x},x)));$("#ci").onchange=e=>{CI=e.target.value;$("#legend").hidden=!CI;show("map");redraw()};
+$("#brand-mode").onclick=e=>{showBrands=e.currentTarget.getAttribute("aria-checked")!=="true";e.currentTarget.setAttribute("aria-checked",String(showBrands));redraw()};
+// Keep the map controls compact around a selected medicine. At overview scale
+// both panels return; while zoomed in they stay out of the way of the map.
+const PANEL_ZOOM=2.2;
+const syncPanelsToZoom=()=>{if(!sel)return;if(T.k>PANEL_ZOOM){hideHeader();hideFiche()}else{showHeader();showFiche()}};
+const MAX=45,zoom=d3.zoom().scaleExtent([.8,MAX]).on("zoom",e=>{T=e.transform;$("#slider").value=Math.log(T.k/.8)/Math.log(MAX/.8)*100;syncPanelsToZoom();redraw()});
+const c=d3.select(cv).call(zoom).on("dblclick.zoom",null);
+const dur=()=>matchMedia("(prefers-reduced-motion:reduce)").matches?0:880;
+const glide=(ms,action)=>{c.interrupt();const tr=c.transition().duration(ms).ease(d3.easeCubicOut);action(tr)};
+const go=(x,y,k,cy=H/2)=>glide(dur(),tr=>tr.call(zoom.transform,d3.zoomIdentity.translate(W/2-k*x*s0,cy-k*y*s0).scale(k)));
+const overview=()=>go(1000,1000,1,H/2+14);
+const toCircle=n=>go(n.x,n.y,Math.min(MAX,Math.min(W,H-60)/(n.r*2.1*s0)),H/2+14);
+$("#zin").onclick=()=>glide(dur()*.65,tr=>tr.call(zoom.scaleBy,1.7));
+$("#zout").onclick=()=>glide(dur()*.65,tr=>tr.call(zoom.scaleBy,1/1.7));
+$("#slider").oninput=e=>c.call(zoom.scaleTo,.8*Math.pow(MAX/.8,e.target.value/100));
+$("#home").onclick=()=>{close();overview()};
+c.on("click",e=>{$("#res").hidden=true;const[px,py]=d3.pointer(e),k=T.k*s0,x=(px-T.x)/k,y=(py-T.y)/k,d=n=>Math.hypot(n.x-x,n.y-y);
+ let best=null;for(const n of leaves)if(d(n)<Math.max(n.r,8/k)&&(!best||d(n)<d(best)))best=n;
+ if(best&&best.r*k>5)return select(best.data.m);
+ const g=gn.find(n=>d(n)<n.r);if(!g)return;const s=g.children.find(n=>d(n)<n.r);toCircle(s&&g.r*k>W*.3?s:g)});
+G.forEach(g=>{const n=gn.find(x=>x.data.g===g);if(n)$("#jump").append(el("button",{class:"chip",style:`--c:${g.c}`,on:()=>{close();toCircle(n)}},g.name))});
+/* ---------- voisins et fiche ---------- */
+function neighbours(m){const out=[];for(const x of drugs){if(x===m)continue;const same=x.S===m.S&&m.S.name!=="Autres",sh=x.parts.some(p=>m.parts.includes(p));
+  if(same||sh)out.push({m:x,v:same&&sh?1:same?.7:.45,why:same&&sh?"Même classe, molécule commune":same?"Même classe":"Molécule commune · "+x.S.name})}
+ return out.sort((a,b)=>b.v-a.v||b.m.n-a.m.n).slice(0,24)}
+function badges(m){return el("div",{},...m.flags.map(f=>el("span",{class:"flag "+f[1]},(f[1]==="ci"?"⛔ ":"⚠ ")+f[0])))}
+function medicineImageLink(m,brand){return el("a",{class:"brand-image-link",href:`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${brand} ${m.name} médicament boîte`)}`,target:"_blank",rel:"noopener noreferrer",title:`Voir les images de ${brand} (${m.name}) dans Google Images`},"Image")}
+function priorityBrands(m){
+ const counts=new Map();
+ m.forms.forEach(([form,brands])=>brands.forEach(([brand,dose])=>{
+  if(!brand)return;
+  const key=norm(brand),entry=counts.get(key)||{name:brand,score:0};
+  entry.score+=dose?2:1;
+  if(!m.parts.some(p=>norm(brand).includes(p.slice(0,6))))entry.score+=1;
+  counts.set(key,entry);
+ }));
+ const ranked=[...counts.values()].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"fr"));
+ if(ranked.length<3)return [];
+ const count=Math.min(6,ranked.length);
+ return ranked.slice(0,count).map(x=>x.name);
+}
+function hideHeader(){document.body.classList.add("header-hidden")}
+function showHeader(){document.body.classList.remove("header-hidden")}
+function hideFiche(){document.body.classList.add("fiche-hidden")}
+function showFiche(){document.body.classList.remove("fiche-hidden")}
+function close(){sel=null;near=[];document.body.classList.remove("med-selected","header-hidden","fiche-hidden");$("#fiche").hidden=true;redraw()}
+function select(m){show("map");document.body.classList.add("med-selected");showHeader();showFiche();sel=m;near=neighbours(m);const f=$("#fiche");f.hidden=false;f.classList.remove("tall");f.style.setProperty("--c",m.G.c);
+ f.replaceChildren(...[
+  el("div",{class:"sheet"},el("span",{class:"crumb"},m.G.name+" · "+m.S.name),el("button",{on:e=>{e.target.textContent=f.classList.toggle("tall")?"Réduire":"Agrandir"}},"Agrandir"),el("button",{class:"panel-hide","aria-label":"Masquer la fiche","title":"Balayer vers le bas pour masquer",on:hideFiche},"↓"),el("button",{"aria-label":"Terminer la sélection",title:"Terminer ce médicament et retirer ses liens",on:close},"✕")),
+  el("h2",{},m.name),
+  badges(m),...m.flags.map(f=>el("p",{},el("b",{},(f[1]==="ci"?"⛔ ":"⚠ ")+f[0]+" : "),f[2])),
+  priorityBrands(m).length?el("p",{class:"priority-legend"},"★ Marques à retenir en priorité en Algérie."):null,
+  ...effetsSection(m),
+  el("p",{class:"muted"},"Liste non exhaustive : l'absence de signe ne veut pas dire sans danger."),
+  m.alias.length?el("p",{},el("b",{},"Autres noms du cahier (hors nomenclature, lecture à confirmer) : "),m.alias.join(", ")):null,
+  el("p",{class:"muted"},m.n?`${m.n} présentations enregistrées, dont ${m.loc} marquées F (fabriquées en Algérie).`:"Notée dans le cahier, absente de la nomenclature."),
+  m.w?el("p",{class:"warn"},m.w):null,
+  m.S.chain.length?el("h3",{},"Comment ça marche (classe)"):null,m.S.chain.length?el("ol",{class:"chain"},...m.S.chain.map(t=>el("li",{},t))):null,
+  near.length?el("h3",{},"Fonctionne comme lui"):null,
+  ...near.map(x=>el("button",{class:"nb",style:`--c:${x.m.G.c};--w:${x.v*100}%`,on:()=>select(x.m)},el("span",{},(x.m.flags.some(f=>f[0]==="Grossesse"&&f[1]==="ci")?"⛔ ":"")+x.m.name,el("small",{},x.why)),el("i"))),
+  ...m.forms.flatMap(([k,bs])=>[el("h3",{},k),...bs.map(([b,dz])=>el("p",{class:"br"},el("b",{class:priorityBrands(m).includes(b)?"priority-brand":""},b),medicineImageLink(m,b),el("span",{class:"brand-dose"},dz?"· "+dz:"")))])].filter(Boolean));
+ swipeToHide(f.firstElementChild,"down",hideFiche);
+ f.scrollTop=0;
+ const pts=[m,...near.slice(0,8).map(x=>x.m)].map(x=>x.node),mx=Math.max(...pts.map(p=>Math.abs(p.x-m.node.x)),m.node.r*3),my=Math.max(...pts.map(p=>Math.abs(p.y-m.node.y)),m.node.r*3);
+ const vh=H*.52,k=Math.max(6/(m.node.r*s0),Math.min(16/(m.node.r*s0),Math.min((W/2-55)/(mx*s0),(vh/2-40)/(my*s0))));
+ go(m.node.x,m.node.y,Math.min(MAX,k),vh/2+20);redraw()}
+$("#restore-header").onclick=()=>{showHeader();$("#q").focus({preventScroll:true})};
+$("#restore-fiche").onclick=showFiche;
+$("#hide-header").onclick=hideHeader;
+function swipeToHide(node,direction,hide){let start;node.addEventListener("touchstart",e=>{const t=e.changedTouches[0];start={x:t.clientX,y:t.clientY}},{passive:true});node.addEventListener("touchend",e=>{if(!start)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;start=null;if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)*1.3&&(direction==="up"?dy<0:dy>0)&&sel)hide()},{passive:true})}
+swipeToHide(document.querySelector("header"),"up",hideHeader);
+/* ---------- recherche ---------- */
+$("#q").addEventListener("input",e=>{const q=norm(e.target.value.trim()),r=$("#res");r.replaceChildren();r.hidden=q.length<2;if(r.hidden)return;
+ const hit=drugs.filter(m=>m.hay.includes(q)).sort((a,b)=>norm(b.name).startsWith(q)-norm(a.name).startsWith(q)).slice(0,20);
+ if(!hit.length)r.append(el("p",{class:"hit"},"Aucun résultat. Essayez une DCI ou un nom de marque."));
+ hit.forEach(m=>{const b=m.forms.flatMap(f=>f[1].map(x=>x[0])).find(x=>norm(x).includes(q));r.append(el("button",{class:"hit",on:()=>{r.hidden=true;$("#q").blur();select(m)}},m.name,el("span",{},(b?b+" · ":"")+m.S.name)))})});
+/* ---------- mémoriser ---------- */
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let gi=G.findIndex(g=>g.name==="AINS"),si=-1;const T$=$("#train");
+const pool=()=>si<0?drugs.filter(m=>m.G===G[gi]):S[si].m;
+const queue=()=>shuf(pool()).sort((a,b)=>(box[a.id]||0)-(box[b.id]||0)||b.n-a.n&&0).slice(0,10);
+const grade=(m,ok)=>{box[m.id]=ok?Math.min(3,(box[m.id]||0)+1):0;const today=new Date().toISOString().slice(0,10);box.activity=box.activity||{};box.activity[today]=(box.activity[today]||0)+1;save()};
+const percent=(value,total)=>total?Math.round(value/total*100):0;
+function personalSummary(earned,total){const today=new Date().toISOString().slice(0,10),todayCount=box.activity?.[today]||0,goal=box.dailyGoal||10,pct=percent(earned,total);return el("section",{class:"personal","aria-label":"Votre progression personnelle"},el("div",{class:"personal-top"},el("b",{},"Votre progression"),el("strong",{},pct+"%")),el("p",{class:"muted"},"Votre progression de mémorisation"),el("progress",{max:100,value:pct,"aria-label":pct+" % de médicaments acquis"}),el("div",{class:"personal-stats"},el("span",{},`${earned} / ${total} DCI acquises`),el("span",{},`${todayCount} / ${goal} réponses aujourd'hui`)),el("p",{class:"muted",style:"font-size:12px;margin-top:9px"},pct===100?"Bravo, tout est acquis !":todayCount>=goal?"Objectif du jour atteint. Belle régularité !":"Chaque révision vous rapproche de votre objectif."))}
+function home(){const g=el("select",{"aria-label":"Système",id:"sg"},...G.map(x=>el("option",{value:x.i},x.name))),s=el("select",{"aria-label":"Sous-classe",id:"ss"},el("option",{value:-1},"Toutes les sous-classes"),...S.filter(x=>x.G.i===gi).map(x=>el("option",{value:x.i},`${x.name} (${x.m.length})`)));
+ g.value=gi;s.value=si;g.onchange=()=>{gi=+g.value;si=-1;home()};s.onchange=()=>{si=+s.value;home()};
+ const l=pool(),n=l.filter(m=>(box[m.id]||0)>=3).length;
+ T$.replaceChildren(personalSummary(drugs.filter(m=>(box[m.id]||0)>=3).length,drugs.length),el("p",{class:"muted"},"Choisissez un groupe. Une DCI est acquise après 3 bonnes réponses d'affilée. Commencez par une petite sous-classe."),g,s,el("div",{},el("span",{class:"stat"},`${n} / ${l.length}`),el("span",{class:"muted"},` DCI acquises · ${percent(n,l.length)} % dans ce groupe`)),el("progress",{max:l.length||1,value:n,"aria-label":`${percent(n,l.length)} % acquis dans ce groupe`}),el("div",{class:"row"},el("button",{class:"btn primary",on:cards},"Cartes"),el("button",{class:"btn",on:quiz},"QCM")))}
+let todoGi=null,todoSi=null;
+function todoHome(){
+ const root=$("#todo"),total=drugs.length,allDone=drugs.filter(m=>box.todo?.[m.id]).length;
+ const heading=(title,crumb,back)=>el("div",{class:"todo-head"},back?el("button",{class:"todo-back","aria-label":"Retour",on:back},"←"):null,el("div",{},el("h2",{},title),crumb?el("div",{class:"todo-crumb"},crumb):null));
+ const panel=(title,sub,count,totalCount,color,on)=>el("button",{class:"todo-panel",style:`--c:${color}`,on},el("b",{},title),el("small",{},sub),el("span",{class:"todo-count"},`${count} / ${totalCount} terminées · `,el("strong",{},percent(count,totalCount)+"%")));
+ const groupStats=g=>{const list=drugs.filter(m=>m.G===g);return[list.filter(m=>box.todo?.[m.id]).length,list.length]};
+ if(todoGi===null){
+  root.replaceChildren(heading("À faire",`${allDone} médicaments étudiés sur ${total} · ${percent(allDone,total)} %`),personalSummary(drugs.filter(m=>(box[m.id]||0)>=3).length,total),el("p",{class:"muted"},"Votre plan de révision : choisissez un système, puis avancez dans ses sous-classes."),el("div",{class:"todo-grid"},...G.map(g=>{const[d,n]=groupStats(g);return panel(g.name,`${g.c?"Système":"Groupe"} · ${S.filter(s=>s.G===g).length} sous-classes`,d,n,g.c,()=>{todoGi=g.i;todoHome()})})));
+  return;
+ }
+ const group=G[todoGi],subs=S.filter(s=>s.G===group&&s.m.length),groupList=group?drugs.filter(m=>m.G===group):[];
+ if(todoSi===null){
+  const d=groupList.filter(m=>box.todo?.[m.id]).length;
+  root.replaceChildren(heading(group.name,`${d} / ${groupList.length} terminées · ${percent(d,groupList.length)}%`,()=>{todoGi=null;todoHome()}),el("progress",{max:100,value:percent(d,groupList.length),"aria-label":`${percent(d,groupList.length)} % terminé`}),el("p",{class:"muted"},"Choisissez une sous-classe pour afficher les médicaments à étudier."),el("div",{class:"todo-grid"},...subs.map(s=>{const done=s.m.filter(m=>box.todo?.[m.id]).length;return panel(s.name,`${s.m.length} médicaments`,done,s.m.length,group.c,()=>{todoSi=s.i;todoHome()})})));
+  return;
+ }
+ const sub=S[todoSi],list=sub.m,done=list.filter(m=>box.todo?.[m.id]).length;
+ const items=list.map(m=>{const input=el("input",{type:"checkbox","aria-label":"Marquer "+m.name+" comme terminé"});input.checked=!!box.todo?.[m.id];const item=el("div",{class:"todo-item"+(input.checked?" done":"")},input,el("span",{},m.name,el("small",{},m.G.name+" · "+m.S.name)),el("div",{class:"todo-actions"},el("button",{class:"btn",on:()=>{show("map");select(m)}},"Carte"),el("button",{class:"btn primary",on:()=>{show("train");cards(m)}},"Mémoriser")));input.onchange=()=>{box.todo=box.todo||{};if(input.checked)box.todo[m.id]=true;else delete box.todo[m.id];save();todoHome()};return item});
+ root.replaceChildren(heading(sub.name,`${group.name} · ${done} / ${list.length} terminées · ${percent(done,list.length)}%`,()=>{todoSi=null;todoHome()}),el("progress",{max:100,value:percent(done,list.length),"aria-label":`${percent(done,list.length)} % terminé`}),el("div",{class:"todo-section"},el("h3",{},"Votre liste de révision"),...items));
+}
+const frame=(i,n,...k)=>T$.replaceChildren(el("div",{class:"row",style:"justify-content:space-between"},el("button",{class:"btn",on:home},"← Groupes"),el("span",{class:"muted"},`${i+1} / ${n}`)),...k);
+const end=(ok,n,again)=>T$.replaceChildren(el("h2",{},`${ok} / ${n}`),el("p",{},"Les DCI ratées reviennent en priorité."),el("div",{class:"row"},el("button",{class:"btn primary",on:again},"Nouvelle série"),el("button",{class:"btn",on:home},"Groupes")));
+const brandsOf=m=>{
+ const all=[...new Set(m.forms.flatMap(f=>f[1].map(b=>b[0])))].filter(b=>!m.parts.some(p=>norm(b).includes(p.slice(0,6))));
+ const priority=priorityBrands(m).filter(b=>all.includes(b));
+ return [...new Set([...priority,...all])];
+};
+function cards(target=null){const l=target?[target]:queue();let i=0,ok=0;(function next(){if(i>=l.length)return end(ok,l.length,()=>cards(target));const m=l[i];
+ const back=el("div",{},el("p",{class:"muted"},m.S.name),badges(m),el("p",{},m.S.chain.join(" → ")),...m.forms.map(([k,bs])=>el("p",{},el("b",{},k+" : "),bs.slice(0,6).map(b=>priorityBrands(m).includes(b[0])?"★ "+b[0]:b[0]).join(", ")+(bs.length>6?` et ${bs.length-6} autres`:""))),m.w?el("p",{class:"warn"},m.w):null);
+ const card=el("div",{class:"card",style:`--c:${m.G.c}`},el("h2",{},m.name),el("p",{class:"muted"},"Classe, mécanisme, formes et génériques ?"));
+ const act=el("div",{class:"row"},el("button",{class:"btn primary",on:()=>{card.append(back);act.replaceChildren(...[["Je ne savais pas",0],["Je savais",1]].map(([t,v])=>el("button",{class:"btn"+(v?" primary":""),on:()=>{grade(m,v);ok+=v;i++;next()}},t)))}},"Retourner"));
+ frame(i,l.length,card,act)})()}
+function quiz(){const l=queue();let i=0,ok=0;(function next(){if(i>=l.length)return end(ok,l.length,quiz);const m=l[i],br=brandsOf(m);let q,a,others;
+ if(br.length&&Math.random()<.65){const priority=priorityBrands(m).filter(x=>br.includes(x));const b=priority.length&&Math.random()<.8?shuf(priority)[0]:shuf(br)[0];q=`« ${priority.includes(b)?"★ "+b:b} » : quelle DCI ?`;a=m.name;const bad=x=>x===m||x.forms.some(f=>f[1].some(y=>y[0]===b));others=shuf(m.G&&drugs.filter(x=>x.G===m.G&&!bad(x)));if(others.length<3)others=shuf(drugs.filter(x=>!bad(x)));others=others.map(x=>x.name)}
+ else{q=`${m.name} : quelle sous-classe ?`;a=m.S.name;others=shuf([...new Set(S.map(s=>s.name))].filter(x=>x!==a&&x!=="Autres"))}
+ const opts=shuf([a,...[...new Set(others)].filter(x=>x!==a).slice(0,3)]),fb=el("div");let done=false;
+ const bs=opts.map(o=>el("button",{class:"opt",on:()=>{if(done)return;done=true;const good=o===a;grade(m,good);ok+=good;bs.forEach((b,j)=>{b.disabled=true;if(opts[j]===a)b.classList.add("good");else if(opts[j]===o)b.classList.add("bad")});
+  fb.append(el("p",{},good?"Correct.":"Réponse : "+a+"."),el("div",{class:"row"},el("button",{class:"btn",on:()=>select(m)},"Voir sur la carte"),el("button",{class:"btn primary",on:()=>{i++;next()}},"Suivant")))}},o));
+ frame(i,l.length,el("h2",{},q),...bs,fb)})()}
+function show(v){document.querySelectorAll("[data-v]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===v));$("#v-map").hidden=v!=="map";$("#v-train").hidden=v!=="train";$("#v-todo").hidden=v!=="todo";if(v==="map"&&sel){document.body.classList.add("med-selected");showHeader();showFiche()}else document.body.classList.remove("med-selected","header-hidden","fiche-hidden")}
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{show(b.dataset.v);if(b.dataset.v==="train")home();if(b.dataset.v==="todo")todoHome()});
+$("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dark?"light":"dark";try{localStorage.setItem("pharmed-theme",r.dataset.theme)}catch(e){}};
+home();
+T$.append(el("p",{class:"muted",style:"font-size:12px"},"Outil de révision, pas de prescription. Produits, marques et dosages : nomenclature nationale, version juin 2026 (MIPH). Classement en sous-classes, mécanismes et précautions ajoutés pour la révision, à vérifier avec vos cours."));
+/* ---------- taille ---------- */
+let first=true;new ResizeObserver(()=>{const b=cv.getBoundingClientRect();if(!b.width)return;
+ // Keep the map point under the viewport center fixed when the sheet/header
+ // changes the canvas size. Otherwise toggling a panel changes s0 and makes
+ // the map appear to jump even though the zoom transform did not change.
+ const oldW=W,oldH=H,oldS=s0,oldT=T;
+ W=b.width;H=b.height;const r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;
+ s0=Math.min(W,H-50)/2000;
+ if(first){first=false;c.call(zoom.transform,d3.zoomIdentity.translate(W/2-1000*s0,H/2+14-1000*s0))}
+ else if(oldW&&oldH&&oldS){const wx=(oldW/2-oldT.x)/(oldT.k*oldS),wy=(oldH/2-oldT.y)/(oldT.k*oldS);const next=d3.zoomIdentity.translate(W/2-oldT.k*s0*wx,H/2-oldT.k*s0*wy).scale(oldT.k);c.call(zoom.transform,next)}
+ redraw()}).observe(cv);
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",redraw);new MutationObserver(redraw).observe(document.documentElement,{attributes:true});
+document.fonts?.ready.then(redraw);
+}
+</script>
+
+</body></html>
