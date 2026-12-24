@@ -28,6 +28,7 @@ const C={
 };
 /* corrections molécule par molécule : [motif sur la DCI, règle, classes (facultatif)] */
 const O=[
+[/pioglitazone/,"ge|Récepteur PPAR-γ|Meilleure sensibilité à l'insuline"],[/miglitol/,"en|α-glucosidases de l'intestin|Glucose absorbé plus lentement"],[/exenatide/,"ac|Récepteur GLP-1|Plus d'insuline, moins de faim"],[/tirzepatide/,"ac|Récepteurs GLP-1 et GIP|Plus d'insuline, perte de poids"],[/pramlintide/,"ac|Récepteur de l'amyline|Vidange gastrique ralentie, moins de glucagon"],[/colesevelam/,"lo|Intestin|Capte les acides biliaires"],[/insuline (humaine|glulisine|asparte ultra)/,"ac|Récepteur de l'insuline|Le glucose entre dans les cellules"],
 [/^desensib/,""],
 [/etomidate|propofol|thiopental|sevoflurane|isoflurane|halothane/,"ac|Récepteur GABA-A|Sommeil anesthésique",[6]],[/ketamine/,"cb|Récepteur NMDA|Anesthésie et analgésie",[6,104]],[/protoxy/,"cb|Récepteur NMDA|Analgésie",[6]],[/^oxygene/,"rp|Sang|Oxygénation",[6]],
 [/sugammadex/,"lo|Rocuronium / vécuronium|Curare capturé : le muscle récupère"],
@@ -195,7 +196,7 @@ window.visualSection=(m,classes)=>{const out=[],r=rule(m.name,m.S.i);
   const mixed=top[1]*2<=all.length&&Object.keys(count).length>1,[,t,e]=top[0].split("|");
   const row=[s.name,mixed?"Selon la molécule":t,mixed?"Ouvrir chaque fiche":e];row.on=s===m.S;return row}).filter(Boolean);
  if(rows.length>1)out.push(table("Tableau : "+m.G.name,["Classe","Cible","Effet"],rows));
- if(/adr[ée]n|[αβ]/i.test(r))out.push(table("Tableau : les 4 récepteurs adrénergiques",["Récepteur","Où","Effet principal"],ADR));
+ if(/adrénergique|Récepteurs? [αβ]/.test(r))out.push(table("Tableau : les 4 récepteurs adrénergiques",["Récepteur","Où","Effet principal"],ADR));
  return out};
 window.visualRule=rule;
 })();
