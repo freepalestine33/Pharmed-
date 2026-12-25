@@ -98,6 +98,27 @@ function appGroup(group){const app=window.pharmedApp;if(!app)return null;
  return group("Application",badge("Hors ligne",app.ready(),app.ready()?"✓ Prêt":"Préparation…"),
   app.installed()?badge("Installation",true,"✓ Installée"):h("button",{class:"st-row st-center",type:"button",onclick:()=>{if(app.canPrompt())app.install();else hint.hidden=!hint.hidden}},"Installer sur cet appareil"),
   app.installed()?null:hint)}
+/* signaler une erreur, un problème ou proposer une idée ; context = fiche d'où l'on vient */
+window.pharmedReport=(context="")=>{
+ if(!user)return;document.getElementById("report")?.remove();const back=document.activeElement;
+ const close=()=>{box.remove();document.removeEventListener("keydown",key,true);back?.focus?.()},key=e=>{if(e.key==="Escape"){e.stopPropagation();close()}};
+ const kind=h("select",{"aria-label":"Type de message"},h("option",{value:"erreur"},"Erreur dans une fiche"),h("option",{value:"probleme"},"Problème dans l'application"),h("option",{value:"suggestion"},"Suggestion"));
+ kind.value=context?"erreur":"suggestion";
+ const text=h("textarea",{rows:6,maxlength:1000,"aria-label":"Votre message",placeholder:context?"Qu'est-ce qui est faux ou incomplet ? Indiquez votre source si possible.":"Décrivez le problème ou votre idée."});
+ const msg=h("p",{class:"rp-msg",role:"status"}),send=h("button",{type:"submit",class:"rp-send"},"Envoyer");
+ const form=h("form",{class:"rp-card",onsubmit:async e=>{e.preventDefault();send.disabled=true;msg.textContent="Envoi…";
+   try{await api("report",{kind:kind.value,message:text.value,context});form.replaceChildren(h("h2",{},"✓ Message envoyé"),h("p",{},"Merci, votre message a bien été reçu."),h("button",{type:"button",class:"rp-send",onclick:close},"Fermer"))}
+   catch(x){msg.textContent=x.message;send.disabled=false}}},
+  h("div",{class:"rp-top"},h("h2",{},"Nous écrire"),h("button",{type:"button",class:"rp-x","aria-label":"Fermer",onclick:close},"✕")),
+  context?h("p",{class:"rp-ctx"},"Fiche : "+context):null,kind,text,msg,send);
+ const box=h("div",{id:"report",role:"dialog","aria-modal":"true","aria-label":"Nous écrire",onclick:e=>{if(e.target===box&&!text.value.trim())close()}},form);
+ document.body.append(box);document.addEventListener("keydown",key,true);text.focus()};
+{const s=document.createElement("style");s.textContent=`#report{position:fixed;inset:0;z-index:1001;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:calc(24px + env(safe-area-inset-top)) 16px 24px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif}
+.rp-card{width:100%;max-width:440px;margin:auto 0;box-sizing:border-box;background:var(--card);color:var(--fg);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:12px}.rp-card h2{margin:0;font-size:20px}.rp-card p{margin:0}
+.rp-top{display:flex;justify-content:space-between;align-items:center}.rp-x{border:0;background:var(--soft);color:var(--fg);width:32px;height:32px;border-radius:50%;cursor:pointer}
+.rp-card select,.rp-card textarea{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:var(--soft);color:var(--fg);font:inherit;font-size:16px;padding:12px}.rp-card textarea{resize:vertical}
+.rp-ctx{font-size:14px;color:var(--mut)}.rp-msg{font-size:14px;color:#D32F2F;min-height:1em}.rp-send{border:0;border-radius:13px;background:var(--acc);color:#fff;font:600 16px inherit;font-family:inherit;padding:13px;cursor:pointer}.rp-send:disabled{opacity:.6}`;document.head.append(s)}
+
 function account(){const back=document.activeElement;
  const close=()=>{document.activeElement?.blur();sheet.hidden=true;document.removeEventListener("keydown",esc);back?.focus?.()},esc=e=>{if(e.key==="Escape")close()};
  const pic=h("div",{class:"st-pic","aria-hidden":"true"},avatar()),title=h("h3",{},user.name),state=h("p",{class:"st-state",role:"status"});
@@ -128,6 +149,7 @@ function account(){const back=document.activeElement;
   group("Classement",ranking(),row("Afficher comme",shown)),
   appGroup(group),
   user.admin&&window.pharmedAdmin?group("Administration",h("button",{class:"st-row st-center",type:"button",onclick:()=>{close();window.pharmedAdmin()}},"📊 Tableau de bord")):null,
+  group("Aide",h("button",{class:"st-row st-center",type:"button",onclick:()=>{close();window.pharmedReport()}},"💬 Signaler un problème ou suggérer")),
   group("",h("button",{class:"st-row st-center",type:"button",onclick:()=>window.pharmedShare?.()},"📤 Partager avec vos amis")),
   group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
   group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")),

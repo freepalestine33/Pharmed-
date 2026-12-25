@@ -342,7 +342,8 @@ function select(m,fromMap=false){const zoomed=!$("#v-map").hidden&&T.k>1.4,cl=do
   window.ddi?.section(m),
   near.length?el("h3",{},"Fonctionne comme lui"):null,
   ...near.map(x=>el("button",{class:"nb",style:`--c:${x.m.G.c};--w:${x.v*100}%`,on:()=>select(x.m)},el("span",{},(x.m.flags.some(f=>f[0]==="Grossesse"&&f[1]==="ci")?"⛔ ":"")+x.m.name,el("small",{},x.why)),el("i"))),
-  ...m.forms.flatMap(([k,bs])=>[formHead(k,bs.length),...bs.map(([b,dz])=>el("p",{class:"br"},el("b",{class:priorityBrands(m).includes(b)?"priority-brand":""},b),medicineImageLink(m,b),el("span",{class:"brand-dose"},dz||"")))])].filter(Boolean));
+  ...m.forms.flatMap(([k,bs])=>[formHead(k,bs.length),...bs.map(([b,dz])=>el("p",{class:"br"},el("b",{class:priorityBrands(m).includes(b)?"priority-brand":""},b),medicineImageLink(m,b),el("span",{class:"brand-dose"},dz||"")))]),
+  window.pharmedReport?el("button",{class:"btn wide",style:"margin-top:14px",on:()=>window.pharmedReport(m.name)},"⚠ Signaler une erreur sur cette fiche"):null].filter(Boolean));
  swipeToHide(f.firstElementChild,"down",hideFiche);
  f.onscroll=()=>f.classList.toggle("named",f.querySelector("h2").getBoundingClientRect().bottom<f.firstElementChild.getBoundingClientRect().bottom);
  f.scrollTop=0;f.classList.remove("named");

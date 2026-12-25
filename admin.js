@@ -1,13 +1,13 @@
 /* Tableau de bord administrateur. Les données sont protégées par le serveur ; ce fichier ne fait que les afficher. */
 (()=>{
 const h=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v)}e.append(...kids.filter(k=>k!=null&&k!==false));return e};
-const api=async action=>{let r,j;try{r=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})});j=await r.json()}catch{throw new Error("Pas de connexion au serveur.")}if(!r.ok)throw new Error(j.error||"Erreur.");return j};
+const api=async(action,data={})=>{let r,j;try{r=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...data,action})});j=await r.json()}catch{throw new Error("Pas de connexion au serveur.")}if(!r.ok)throw new Error(j.error||"Erreur.");return j};
 const fr=n=>n.toLocaleString("fr-FR");
 const ref=()=>window.pharmedRef();
 const roleName=r=>ref().ROLES.find(x=>x[0]===r)?.[2]||"Non renseigné";
 const wilayaName=w=>w?`${String(w).padStart(2,"0")} · ${ref().WILAYAS[w-1]}`:"Non renseignée";
 const DEVICES={telephone:"Téléphone",tablette:"Tablette",ordinateur:"Ordinateur"};
-const ago=t=>{if(!t)return"jamais";const s=(Date.now()-new Date(t))/1000;return s<300?"en ligne":s<3600?`il y a ${Math.round(s/60)} min`:s<86400?`il y a ${Math.round(s/3600)} h`:`il y a ${Math.round(s/86400)} j`};
+const ago=t=>{if(!t)return"jamais";const s=(Date.now()-new Date(t))/1000;return s<420?"en ligne":s<3600?`il y a ${Math.round(s/60)} min`:s<86400?`il y a ${Math.round(s/3600)} h`:`il y a ${Math.round(s/86400)} j`};
 
 const css=document.createElement("style");
 css.textContent=`#admin{position:fixed;inset:0;z-index:900;background:var(--bg);color:var(--fg);overflow-y:auto;overscroll-behavior:contain}
@@ -22,7 +22,8 @@ css.textContent=`#admin{position:fixed;inset:0;z-index:900;background:var(--bg);
 .ad-axis{display:flex;justify-content:space-between;margin-top:6px;font-size:11.5px;color:var(--mut)}.ad-read{margin:0 0 10px;font-size:13px;color:var(--mut);min-height:1.3em}
 .ad-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin:9px 0;font-size:14px}.ad-line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ad-line em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}.ad-line u{grid-column:1/-1;height:7px;border-radius:9px;background:var(--soft);text-decoration:none;overflow:hidden}.ad-line u i{display:block;height:100%;background:var(--acc);border-radius:9px}
 .ad-search{width:100%;box-sizing:border-box;border:0;border-radius:11px;background:var(--soft);color:var(--fg);font:inherit;font-size:16px;padding:10px 12px;margin-bottom:6px}
-.ad-user{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}.ad-user>div{min-width:0}.ad-user b{display:block;font-size:14.5px}.ad-user span{display:block;color:var(--mut);overflow-wrap:anywhere}.ad-user .r{text-align:right;flex:none}.ad-empty{color:var(--mut);font-size:14px;margin:4px 0}`;
+.ad-user{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}.ad-user>div{min-width:0}.ad-user b{display:block;font-size:14.5px}.ad-user span{display:block;color:var(--mut);overflow-wrap:anywhere}.ad-user .r{text-align:right;flex:none}.ad-empty{color:var(--mut);font-size:14px;margin:4px 0}
+.ad-msg{border-top:1px solid var(--line);padding:12px 0}.ad-msg.done{opacity:.55}.ad-msg p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}.ad-msg small{display:block;color:var(--mut);overflow-wrap:anywhere}.ad-tags{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}.ad-tags b{color:var(--acc)}.ad-tags span{background:var(--soft);border-radius:99px;padding:2px 9px}.ad-acts{display:flex;gap:8px;margin-top:8px}.ad-acts a{text-decoration:none}`;
 document.head.append(css);
 
 const card=(title,cls,...kids)=>h("section",{class:"ad-card "+cls},title?h("h3",{},title):null,...kids);
@@ -45,12 +46,23 @@ function csv(users){const safe=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s)
  const a=h("a",{href:URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(safe).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})),download:`pharmed-utilisateurs-${new Date().toISOString().slice(0,10)}.csv`});
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 
-let root,timer,live,stats,liveBox,statBox;
+const KINDS={erreur:"Erreur de fiche",probleme:"Problème",suggestion:"Suggestion"};
+let root,timer,live,stats,liveBox,statBox,msgBox,msgs,seen=null,showDone=false;
+function drawMessages(err){if(!msgs){msgBox.replaceChildren(card("Messages des utilisateurs","",h("p",{class:"ad-empty"},err||"Chargement…")));return}
+ const open=msgs.filter(r=>!r.done),list=showDone?msgs:open;
+ const item=r=>h("div",{class:"ad-msg"+(r.done?" done":"")},h("div",{class:"ad-tags"},h("b",{},KINDS[r.kind]||r.kind),r.context?h("span",{},r.context):null),h("p",{},r.message),
+  h("small",{},`${r.name} · ${r.email} · ${new Date(r.created_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`),
+  h("div",{class:"ad-acts"},h("button",{class:"ad-btn",type:"button",onclick:async e=>{e.target.disabled=true;try{await api("reportDone",{id:r.id,done:!r.done});r.done=!r.done;drawMessages();loadLive()}catch(x){e.target.disabled=false;drawMessages(x.message)}}},r.done?"Rouvrir":"✓ Marquer traité"),
+   h("a",{class:"ad-btn",href:`mailto:${encodeURIComponent(r.email).replace("%40","@")}?subject=${encodeURIComponent("Pharmed : votre message")}`},"Répondre")));
+ msgBox.replaceChildren(card(`Messages des utilisateurs · ${open.length} à traiter`,"",err?h("p",{class:"ad-empty"},err):null,
+  ...(list.length?list.map(item):[h("p",{class:"ad-empty"},"Aucun message à traiter.")]),
+  msgs.length>open.length?h("button",{class:"ad-btn",type:"button",onclick:()=>{showDone=!showDone;drawMessages()}},showDone?"Masquer les traités":`Voir les traités (${msgs.length-open.length})`):null))}
+async function loadMessages(){try{msgs=(await api("reports")).list;drawMessages()}catch(e){drawMessages(e.message)}}
 function drawLive(err){if(err&&!live){liveBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},err)));return}
  const l=live;liveBox.replaceChildren(
-  kpi(fr(l.online),"en ligne maintenant","5 dernières minutes","ad-live"),kpi(fr(l.active_today),"actifs aujourd'hui"),kpi(fr(l.users),"inscrits au total"),kpi(fr(l.new_today),"nouveaux aujourd'hui"),
+  kpi(fr(l.online),"en ligne maintenant","7 dernières minutes","ad-live"),kpi(fr(l.active_today),"actifs aujourd'hui"),kpi(fr(l.users),"inscrits au total"),kpi(fr(l.new_today),"nouveaux aujourd'hui"),
   card("Qui est en ligne","",...(l.list.length?l.list.map(u=>h("div",{class:"ad-user"},h("div",{},h("b",{},u.name),h("span",{},`${roleName(u.role)} · ${wilayaName(u.wilaya)}`)),h("div",{class:"r"},h("span",{},DEVICES[u.device]||""),h("span",{},ago(u.last_seen))))):[h("p",{class:"ad-empty"},"Personne pour le moment.")]),
-   h("p",{class:"ad-empty"},err||`Actualisé à ${new Date(l.at).toLocaleTimeString("fr-FR")}, toutes les 30 secondes.`)))}
+   h("p",{class:"ad-empty"},err||`Actualisé à ${new Date(l.at).toLocaleTimeString("fr-FR")}, toutes les 5 minutes, ou avec « Actualiser ».`)))}
 function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T12:00:00Z");
  const days=[...Array(30)].map((_,i)=>{const d=new Date(base-(29-i)*86400000);return{key:d.toISOString().slice(0,10),label:d.toLocaleDateString("fr-FR",{day:"numeric",month:"short",timeZone:"UTC"})}});
  const months=[...Array(12)].map((_,i)=>{const d=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth()-11+i,15));return{key:d.toISOString().slice(0,7),label:d.toLocaleDateString("fr-FR",{month:"short",year:"2-digit",timeZone:"UTC"})}});
@@ -75,7 +87,7 @@ function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T
   card("Réponses justes par jour","ad-half",...series(days,k=>s.answers[k])),
   card("Usage","ad-half",...ranks(count(U,u=>DEVICES[u.device]),U.filter(u=>u.device).length),
    h("p",{class:"ad-empty"},`Application installée : ${fr(U.filter(u=>u.installed).length)} sur ${fr(n)}.`),
-   h("p",{class:"ad-empty"},todayRow?`Temps moyen aujourd'hui : environ ${Math.max(1,Math.round(todayRow.hits*2/todayRow.n))} min par personne.`:"Aucune visite aujourd'hui.")),
+   h("p",{class:"ad-empty"},todayRow?`Temps moyen aujourd'hui : environ ${Math.max(1,Math.round(todayRow.hits*5/todayRow.n))} min par personne.`:"Aucune visite aujourd'hui.")),
   card("Profils","ad-half",...ranks(count(U,u=>roleName(u.role)),n)),
   card("Wilayas","ad-half",...ranks(count(U,u=>wilayaName(u.wilaya)),n,12)),
   card("Spécialités et autres précisions","ad-half",...ranks(count(U,u=>u.detail?.trim()),0,10)),
@@ -84,14 +96,14 @@ function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T
 
 const visible=()=>root&&!root.hidden;
 async function loadLive(){clearTimeout(timer);if(!visible())return;
- if(document.visibilityState==="visible")try{live=await api("live");drawLive()}catch(e){drawLive(e.message)}
- if(visible()){clearTimeout(timer);timer=setTimeout(loadLive,30000)}}
+ if(document.visibilityState==="visible")try{live=await api("live");drawLive();const mark=`${live.last_report}:${live.pending}`;if(mark!==seen){seen=mark;loadMessages()}}catch(e){drawLive(e.message)}
+ if(visible()){clearTimeout(timer);timer=setTimeout(loadLive,300000)}}
 async function loadStats(){if(!stats)statBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},"Chargement…")));
  try{stats=await api("stats");drawStats()}catch(e){if(!stats)statBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},e.message)))}}
 const close=()=>{root.hidden=true;clearTimeout(timer)};
 window.pharmedAdmin=()=>{
- if(!root){liveBox=h("div");statBox=h("div");liveBox.style.display=statBox.style.display="contents";
-  root=h("div",{id:"admin",role:"dialog","aria-label":"Tableau de bord"},h("div",{class:"ad-bar"},h("h2",{},"Tableau de bord"),h("button",{class:"ad-btn",type:"button",onclick:()=>{loadStats();loadLive()}},"Actualiser"),h("button",{class:"ad-btn",type:"button",onclick:close},"Fermer")),h("div",{class:"ad-wrap"},liveBox,statBox));
+ if(!root){liveBox=h("div");msgBox=h("div");statBox=h("div");liveBox.style.display=msgBox.style.display=statBox.style.display="contents";
+  root=h("div",{id:"admin",role:"dialog","aria-label":"Tableau de bord"},h("div",{class:"ad-bar"},h("h2",{},"Tableau de bord"),h("button",{class:"ad-btn",type:"button",onclick:()=>{seen=null;loadStats();loadLive()}},"Actualiser"),h("button",{class:"ad-btn",type:"button",onclick:close},"Fermer")),h("div",{class:"ad-wrap"},liveBox,msgBox,statBox));
   document.body.append(root);document.addEventListener("keydown",e=>{if(e.key==="Escape"&&visible())close()})}
- root.hidden=false;root.scrollTop=0;window.pharmedPing?.();setTimeout(loadLive,400);loadStats()};
+ root.hidden=false;root.scrollTop=0;seen=null;drawMessages();window.pharmedPing?.();setTimeout(loadLive,400);loadStats()};
 })();
