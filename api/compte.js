@@ -29,6 +29,10 @@ function db() {
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS installed BOOLEAN NOT NULL DEFAULT false`;
     await sql`CREATE TABLE IF NOT EXISTS visits (
       user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, hits INT NOT NULL DEFAULT 1, PRIMARY KEY (user_id, day))`;
+    await sql`CREATE TABLE IF NOT EXISTS reports (
+      id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+      message TEXT NOT NULL, context TEXT NOT NULL DEFAULT '', done BOOLEAN NOT NULL DEFAULT false,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -133,7 +137,32 @@ const today = () => algiers().toISOString().slice(0, 10);
 const daysBefore = n => new Date(algiers().getTime() - n * 86400000).toISOString().slice(0, 10);
 
 const actions = {
-  /* présence : envoyé toutes les 2 minutes tant que l'application est à l'écran */
+  /* signalements et suggestions */
+  async report(req, res, b) {
+    const u = await currentUser(req);
+    const kind = ["erreur", "probleme", "suggestion"].includes(b.kind) ? b.kind : null;
+    const message = typeof b.message === "string" ? b.message.trim() : "";
+    const context = typeof b.context === "string" ? b.context.trim().slice(0, 200) : "";
+    if (!kind) throw new Refused(400, "Choisissez un type de message.");
+    if (message.length < 5 || message.length > 1000) throw new Refused(400, "Écrivez entre 5 et 1 000 caractères.");
+    const [c] = await sql`SELECT count(*)::int AS n FROM reports WHERE user_id = ${u.id} AND created_at > now() - interval '1 day'`;
+    if (c.n >= 10) throw new Refused(429, "Vous avez envoyé beaucoup de messages aujourd'hui. Réessayez demain.");
+    await sql`INSERT INTO reports (user_id, kind, message, context) VALUES (${u.id}, ${kind}, ${message}, ${context})`;
+    return { ok: true };
+  },
+  async reports(req) {
+    await adminOnly(req);
+    const list = await sql`SELECT r.id, r.kind, r.message, r.context, r.done, r.created_at, u.name, u.email
+      FROM reports r JOIN users u ON u.id = r.user_id ORDER BY r.done, r.created_at DESC LIMIT 200`;
+    return { list };
+  },
+  async reportDone(req, res, b) {
+    await adminOnly(req);
+    if (!Number.isInteger(b.id)) throw new Refused(400, "Message inconnu.");
+    await sql`UPDATE reports SET done = ${b.done === true} WHERE id = ${b.id}`;
+    return { ok: true };
+  },
+  /* présence : envoyé toutes les 5 minutes tant que l'application est à l'écran */
   async ping(req, res, b) {
     const u = await currentUser(req);
     const device = ["telephone", "tablette", "ordinateur"].includes(b.device) ? b.device : null;
@@ -144,11 +173,12 @@ const actions = {
   async live(req) {
     await adminOnly(req);
     const online = await sql`SELECT name, role, wilaya, device, last_seen FROM users
-      WHERE last_seen > now() - interval '5 minutes' ORDER BY last_seen DESC LIMIT 100`;
+      WHERE last_seen > now() - interval '7 minutes' ORDER BY last_seen DESC LIMIT 100`;
     const [c] = await sql`SELECT (SELECT count(*) FROM users)::int AS users,
       (SELECT count(*) FROM users WHERE (created_at AT TIME ZONE 'UTC' + interval '1 hour')::date = ${today()}::date)::int AS new_today,
       (SELECT count(*) FROM visits WHERE day = ${today()}::date)::int AS active_today,
-      (SELECT count(*) FROM users WHERE last_seen > now() - interval '5 minutes')::int AS online`;
+      (SELECT count(*) FROM users WHERE last_seen > now() - interval '7 minutes')::int AS online,
+      (SELECT count(*) FROM reports WHERE NOT done)::int AS pending, (SELECT coalesce(max(id), 0) FROM reports)::int AS last_report`;
     return { ...c, list: online, at: new Date().toISOString() };
   },
   async stats(req) {
