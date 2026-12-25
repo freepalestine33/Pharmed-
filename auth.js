@@ -22,8 +22,29 @@ const css=`
 .au-plain{border:0;background:var(--soft);color:var(--fg);border-radius:14px;min-height:46px;font-weight:600}.au-danger{color:#D93025}
 #au-err,.au-msg{color:#D93025;font-size:13px;min-height:0;margin:0}.au-msg.ok{color:#1F9D55}
 .au-roles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.au-roles button{border:2px solid transparent;background:var(--soft);color:var(--fg);border-radius:16px;padding:12px 8px;display:grid;gap:4px;justify-items:center;font-size:12.5px;font-weight:600}.au-roles button span{font-size:24px}.au-roles [aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
-#account{background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.au-card summary{cursor:pointer;font-weight:600;font-size:14px}.au-card details>*+*{margin-top:8px}.au-card details button{width:100%}
+#account{background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden}
+.st-back{height:100%;display:flex;justify-content:center;align-items:flex-end}
+.st-panel{width:100%;max-width:520px;max-height:94%;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-radius:22px 22px 0 0;padding:0 16px calc(28px + env(safe-area-inset-bottom));box-sizing:border-box;animation:st-up .35s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:600px){.st-back{align-items:center}.st-panel{border-radius:22px;max-height:90%;box-shadow:0 24px 70px rgba(0,0,0,.35)}}
+.st-bar{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:56px 1fr 56px;align-items:center;margin:0 -16px;padding:10px 16px;background:color-mix(in srgb,var(--bg) 85%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.st-bar h2{grid-column:2;margin:0;text-align:center;font-size:17px}.st-done{justify-self:end;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;font-size:17px;padding:8px 0 8px 12px;cursor:pointer}
+.st-me{text-align:center;padding:6px 0 4px}.st-pic{width:84px;height:84px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font-size:36px;font-weight:600;color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 65%,#fff),var(--acc))}
+.st-me h3{margin:0;color:var(--fg);text-transform:none;font-size:22px;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}.st-me p{margin:2px 0 0;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+.st-me .st-sync{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:5px 12px;border-radius:99px;background:var(--card);font-size:12.5px}.st-sync:empty{display:none!important}.st-sync::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#30B158}.st-sync.wait::before{background:#F29D38}
+.st-panel section{margin-top:22px}.st-panel h4{margin:0 16px 7px;font-size:12.5px;font-weight:500;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.st-group{background:var(--card);border-radius:14px;overflow:hidden}.st-group>*+*{border-top:1px solid var(--line)}
+.st-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:50px;padding:0 16px;box-sizing:border-box;font-size:16px}.st-row[hidden]{display:none}.st-row>span{flex:none}
+.st-row input,.st-row select{flex:1;min-width:0;border:0;background:none;color:var(--mut);font:inherit;text-align:right;text-align-last:right;padding:13px 0;outline:0;text-overflow:ellipsis}.st-row input:focus,.st-row select:focus{color:var(--fg)}.st-row:focus-within{background:var(--soft)}
+.st-row select{-webkit-appearance:none;appearance:none;cursor:pointer}.st-row select option{color:#000;background:#fff}label.st-row:has(select)::after{content:"⌄";font-size:15px;line-height:1;transform:translateY(-3px);color:var(--mut);margin-left:-6px;pointer-events:none}
+button.st-row{width:100%;border:0;background:none;color:var(--fg);font:inherit;font-size:16px;cursor:pointer}.st-center{justify-content:center;color:var(--acc)!important}
+.st-more summary{cursor:pointer;list-style:none}.st-more summary::-webkit-details-marker{display:none}.st-more summary::after{content:"›";color:var(--mut);font-size:22px;transition:transform .2s}.st-more[open] summary::after{transform:rotate(90deg)}
+.st-danger summary{justify-content:center;color:#E5484D}.st-danger summary::after{content:none}
+.st-more form{padding:4px 16px 16px}.st-more form p{margin:0;color:var(--mut);font-size:13px}.st-more form label{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--mut)}
+.st-more input{font:inherit;font-size:16px;font-weight:400;color:var(--fg);background:var(--soft);border:2px solid transparent;border-radius:11px;padding:11px 12px;width:100%;box-sizing:border-box;outline:0}.st-more input:focus{border-color:var(--acc)}
+.st-more form .au-msg{color:#E5484D}.st-more form .au-msg.ok{color:#1F9D55}.st-more form .au-msg:empty{display:none}.st-danger .au-go{background:#E5484D}
+.st-state{margin:7px 16px 0;font-size:12.5px;color:var(--mut)}.st-state:empty{display:none}.st-state.ok{color:#1F9D55}.st-state.bad{color:#E5484D}.st-state+section{margin-top:22px}
+@keyframes st-up{from{opacity:0;transform:translateY(40px)}}
+@media(prefers-reduced-motion:reduce){.st-panel{animation:none}}
 #au-me{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:14px;padding:0}
 @keyframes au-in{from{opacity:0;transform:translateY(12px)}}
 @media(max-width:480px){header .top{gap:6px}header .top h1{font-size:19px}header .top .seg button{padding:6px 8px;font-size:12.5px}header .top .icon,#au-me{width:32px;height:32px;min-width:32px}}
@@ -63,18 +84,39 @@ function profileForm(label,after){let role=user.role||"";
 
 const onboarding=()=>show(h("div",{class:"au-card"},h("h2",{},`Bonjour ${user.name.split(" ")[0]} 👋`),h("p",{},"Vous êtes… ?"),profileForm("Commencer",()=>{enter(user)})));
 
-function account(){const close=()=>{sheet.hidden=true};
- const sub=(title,fields,label,run,cls="")=>h("details",{class:cls},h("summary",{},title),form(fields,label,run));
- sheet.replaceChildren(h("div",{class:"au-wrap",onclick:e=>{if(e.target===e.currentTarget)close()}},h("div",{class:"au-card"},h("h2",{},user.name),h("p",{},user.email),h("p",{id:"au-sync"},window.pharmedSync?.status()||""),
-  profileForm("Enregistrer",()=>"Profil enregistré."),
-  sub("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe",{name:"password",type:"password",autocomplete:"new-password"})],"Changer",async d=>{await api("password",d);return"Mot de passe changé."}),
-  sub("Supprimer mon compte",[h("p",{},"Cette action est définitive."),field("Mot de passe",{name:"password",type:"password",autocomplete:"current-password"})],"Supprimer définitivement",async d=>{await api("remove",d);leave()},"au-danger"),
-  h("button",{class:"au-plain au-danger",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{}leave()}},"Se déconnecter"),
-  h("button",{class:"au-plain",type:"button",onclick:close},"Fermer"))));sheet.hidden=false}
+let saving=Promise.resolve();
+const avatar=()=>user.name.trim()[0].toUpperCase();
+function account(){const back=document.activeElement;
+ const close=()=>{document.activeElement?.blur();sheet.hidden=true;document.removeEventListener("keydown",esc);back?.focus?.()},esc=e=>{if(e.key==="Escape")close()};
+ const pic=h("div",{class:"st-pic","aria-hidden":"true"},avatar()),title=h("h3",{},user.name),state=h("p",{class:"st-state",role:"status"});
+ const row=(label,control)=>h("label",{class:"st-row"},h("span",{},label),control);
+ const name=h("input",{value:user.name,maxlength:60,autocomplete:"name",enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}});
+ const role=h("select",{},...ROLES.map(([v,i,t])=>h("option",{value:v},`${i}  ${t}`)));role.value=user.role;
+ const detail=h("input",{value:user.detail||"",maxlength:80,enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}}),detailRow=row("",detail);
+ const wil=h("select",{},...WILAYAS.map((n,i)=>h("option",{value:i+1},`${String(i+1).padStart(2,"0")} · ${n}`)));wil.value=user.wilaya;
+ const extra=()=>{const r=role.value;detailRow.hidden=!["specialiste","autre"].includes(r);detailRow.firstChild.textContent=r==="specialiste"?"Spécialité":"Précisez";detail.placeholder=r==="specialiste"?"Facultatif":"Obligatoire"};extra();
+ const say=(text,kind="")=>{state.textContent=text;state.className="st-state "+kind};
+ const save=()=>{extra();if(!name.value.trim())name.value=user.name;
+  if(role.value==="autre"&&!detail.value.trim())return say("Précisez votre profil pour l'enregistrer.","bad");
+  const data={name:name.value.trim(),role:role.value,detail:detailRow.hidden?"":detail.value.trim(),wilaya:wil.value},me=user;say("Enregistrement…");
+  saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;title.textContent=user.name;pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("✓ Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
+ for(const c of [name,role,detail,wil])c.addEventListener("change",save);
+ const group=(label,...rows)=>h("section",{},label&&h("h4",{},label),h("div",{class:"st-group"},...rows));
+ const more=(text,fields,label,run,cls="")=>h("details",{class:"st-more "+cls},h("summary",{class:"st-row"},h("span",{},text)),form(fields,label,run));
+ const done=h("button",{type:"button",class:"st-done",onclick:close},"OK");
+ sheet.replaceChildren(h("div",{class:"st-back",onclick:e=>{if(e.target===e.currentTarget)close()}},h("div",{class:"st-panel"},
+  h("div",{class:"st-bar"},h("h2",{},"Réglages"),done),
+  h("div",{class:"st-me"},pic,title,h("p",{},user.email),h("p",{class:"st-sync",id:"au-sync"},window.pharmedSync?.status()||"")),
+  group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil)),state,
+  group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
+  group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{}leave()}},"Se déconnecter")),
+  group("",more("Supprimer mon compte",[h("p",{},"Votre compte et votre progression enregistrée seront supprimés. Cette action est définitive."),field("Mot de passe",{name:"password",type:"password",autocomplete:"current-password"})],"Supprimer définitivement",async d=>{await api("remove",d);leave()},"st-danger")))));
+ const sy=sheet.querySelector(".st-sync"),dot=()=>sy.classList.toggle("wait",!sy.textContent.startsWith("Progression"));new MutationObserver(dot).observe(sy,{childList:true});dot();
+ sheet.hidden=false;document.addEventListener("keydown",esc);done.focus({preventScroll:true})}
 
 function enter(u){user=u;flag(true);if(u&&!u.role)return onboarding();lock(false);window.pharmedSync?.start(u);
  let b=document.getElementById("au-me");if(!b){b=h("button",{id:"au-me",type:"button","aria-label":"Mon compte",onclick:account});document.querySelector("header .icon")?.after(b)}
- b.textContent=u.name.trim()[0].toUpperCase()}
+ b.textContent=avatar()}
 function leave(){window.pharmedSync?.stop();flag(false);user=null;sheet.hidden=true;document.getElementById("au-me")?.remove();welcome("login")}
 
 show(h("p",{style:"text-align:center;color:var(--mut)"},"Chargement…"));
