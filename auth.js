@@ -76,7 +76,7 @@ function welcome(mode="signup"){const up=mode==="signup";
  const card=h("div",{class:"au-card"},h("div",{class:"au-tabs"},tab("signup","Créer un compte"),tab("login","Se connecter")),h("h2",{},up?"Bienvenue":"Bon retour"),
   form([up&&field("Nom",{name:"name",autocomplete:"name",required:true,maxlength:60}),field("E-mail",{name:"email",type:"email",autocomplete:"email",required:true}),field("Mot de passe",{name:"password",type:"password",autocomplete:up?"new-password":"current-password",required:true,minlength:8})].filter(Boolean),
    up?"Créer mon compte":"Se connecter",async d=>{const{user:u}=await api(mode==="signup"?"signup":"login",d);keep("pharmed-out",null);enter(u)}),
-  h("p",{},up?"Au moins 8 caractères. Votre e-mail, votre profil et votre wilaya sont enregistrés avec votre compte. Les trois premiers du classement sont affichés (prénom et initiale), désactivable dans les réglages.":"Mot de passe oublié ? La réinitialisation par e-mail n'est pas encore disponible."));
+  h("p",{},up?"Au moins 8 caractères. Votre e-mail, votre profil et votre wilaya sont enregistrés avec votre compte. Les trois premiers du classement sont affichés (prénom et initiale), vous pouvez y apparaître en anonyme depuis les réglages.":"Mot de passe oublié ? La réinitialisation par e-mail n'est pas encore disponible."));
  show([brand(),card],true)}
 
 function profileForm(label,after){let role=user.role||"";
@@ -110,10 +110,13 @@ function account(){const back=document.activeElement;
  const save=()=>{extra();if(!name.value.trim())name.value=user.name;
   if(role.value==="autre"&&!detail.value.trim())return say("Précisez votre profil pour l'enregistrer.","bad");
   const data={name:name.value.trim(),role:role.value,detail:detailRow.hidden?"":detail.value.trim(),wilaya:wil.value},me=user;say("Enregistrement…");
-  saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;keep("pharmed-user",user);title.textContent=user.name;pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("✓ Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
+  saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;keep("pharmed-user",user);title.textContent=user.name;shown.options[0].textContent=full();pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("✓ Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
  for(const c of [name,role,detail,wil])c.addEventListener("change",save);
  const ranking=()=>window.classement?.()||null;
- const shown=h("input",{type:"checkbox",class:"st-switch",role:"switch",checked:user.ranked!==false,onchange:async()=>{try{const r=await api("visibility",{ranked:shown.checked});user=r.user;keep("pharmed-user",user);window.classement?.reset();sheet.querySelector(".rank")?.replaceWith(ranking());say("✓ Modifications enregistrées","ok")}catch(x){shown.checked=!shown.checked;say(x.message,"bad")}}});
+ const full=()=>{const[a,...z]=user.name.trim().split(/\s+/);return z.length?`${a} ${z.at(-1)[0].toUpperCase()}.`:a};
+ const shown=h("select",{},h("option",{value:""},full()),h("option",{value:"1"},user.tag?`Anonyme #${user.tag}`:"Anonyme"));shown.value=user.anon?"1":"";
+ let was=shown.value;
+ Object.assign(shown,{onchange:async()=>{try{const r=await api("visibility",{anon:shown.value==="1"});was=shown.value;user=r.user;keep("pharmed-user",user);window.classement?.reset();sheet.querySelector(".rank")?.replaceWith(ranking());say("✓ Modifications enregistrées","ok")}catch(x){shown.value=was;say(x.message,"bad")}}});
  const group=(label,...rows)=>h("section",{},label&&h("h4",{},label),h("div",{class:"st-group"},...rows));
  const more=(text,fields,label,run,cls="")=>h("details",{class:"st-more "+cls},h("summary",{class:"st-row"},h("span",{},text)),form(fields,label,run));
  const done=h("button",{type:"button",class:"st-done",onclick:close},"OK");
@@ -121,7 +124,7 @@ function account(){const back=document.activeElement;
   h("div",{class:"st-bar"},h("h2",{},"Réglages"),done),
   h("div",{class:"st-me"},pic,title,h("p",{},user.email),h("p",{class:"st-sync",id:"au-sync"},window.pharmedSync?.status()||"")),
   group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil)),state,
-  group("Classement",ranking(),row("Apparaître au classement",shown)),
+  group("Classement",ranking(),row("Afficher comme",shown)),
   appGroup(group),
   group("",h("button",{class:"st-row st-center",type:"button",onclick:()=>window.pharmedShare?.()},"📤 Partager avec vos amis")),
   group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),

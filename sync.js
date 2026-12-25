@@ -52,7 +52,7 @@ function draw(box_,data,note){const month=data?.month||thisMonth(),title=node("h
  if(data){if(data.top.length)parts.push(list);
   const you=node("div","you");
   if(me.place)you.append(node("i",null,me.place===1?"1er":`${me.place}e`),node("b",null,"Votre place"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
-  else you.append(node("b",null,me.hidden?"Vous êtes masqué du classement":"Répondez juste pour entrer au classement"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
+  else you.append(node("b",null,"Répondez juste pour entrer au classement"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
   parts.push(you)}
  parts.push(node("p",null,note||`Classement ${de(month)}, remis à zéro le 1er de chaque mois. 10 points par bonne réponse, 1 000 par jour au maximum.`));
  const invite=node("button","invite","📤 Inviter des amis");invite.type="button";invite.onclick=()=>window.pharmedShare?.();parts.push(invite);box_.replaceChildren(...parts)}
