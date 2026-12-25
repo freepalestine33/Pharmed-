@@ -21,7 +21,8 @@ function db() {
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data JSONB NOT NULL, version INT NOT NULL DEFAULT 1,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT true`;
-    await sql`ALTER TABLE progress ADD COLUMN IF NOT EXISTS points INT`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS anon BOOLEAN NOT NULL DEFAULT false`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tag TEXT`;
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -34,7 +35,14 @@ async function checkPassword(p, stored) {
   const again = await hashPassword(p, stored.split(":")[0]);
   return timingSafeEqual(Buffer.from(again), Buffer.from(stored));
 }
-const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, ranked: u.ranked !== false });
+const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, anon: isAnon(u), tag: u.tag });
+/* ranked = false : ancien réglage « masqué », traité comme anonyme */
+const isAnon = u => u.anon === true || u.ranked === false;
+const newTag = () => [...randomBytes(5)].map(x => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
+async function tagged(u) {
+  if (!u.tag) [u.tag] = (await sql`UPDATE users SET tag = coalesce(tag, ${newTag()}) WHERE id = ${u.id} RETURNING tag`).map(r => r.tag);
+  return u;
+}
 const cookie = (value, age) => `session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 class Refused extends Error { constructor(status, message) { super(message); this.status = status; } }
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -55,7 +63,7 @@ async function currentUser(req) {
   if (!t) throw new Refused(401, "Non connecté.");
   const [u] = await sql`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ${sha(t)} AND s.expires_at > now()`;
   if (!u) throw new Refused(401, "Session expirée.");
-  return u;
+  return tagged(u);
 }
 
 /* progression : on ne garde que les champs attendus, puis on fusionne */
@@ -88,37 +96,42 @@ function merge(x, y) {
   return x;
 }
 
-/* classement : 10 points par bonne réponse, 100 réponses comptées par jour au plus, jamais de date future */
-function score(a) {
-  const last = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+/* classement mensuel (heure d'Algérie) : 10 points par bonne réponse, 100 réponses comptées par jour au plus */
+const algiers = () => new Date(Date.now() + 3600000);
+const monthOf = back => { const d = algiers(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7); };
+const lastDay = () => new Date(algiers().getTime() + 86400000).toISOString().slice(0, 10);
+function score(a, month) {
   let n = 0;
-  for (const [day, o] of Object.entries(a)) if (day <= last && day >= "2026-12-01") n += Math.min(100, Object.values(o).reduce((s, x) => s + x, 0));
+  for (const [day, o] of Object.entries(a)) if (day.startsWith(month + "-") && day <= lastDay()) n += Math.min(100, Object.values(o).reduce((s, x) => s + x, 0));
   return n * 10;
 }
+/* les trois premiers d'un mois, plus la ligne de l'utilisateur */
+const board = (month, userId) => sql`
+  WITH s AS (
+    SELECT p.user_id, (sum(LEAST(100, (SELECT coalesce(sum(x.value::int), 0) FROM jsonb_each_text(d.value) x))) * 10)::int AS points
+    FROM progress p CROSS JOIN LATERAL jsonb_each(p.data->'a') d
+    WHERE d.key LIKE ${month + "-%"} AND d.key <= ${lastDay()} GROUP BY p.user_id),
+  r AS (
+    SELECT u.id, u.name, u.anon, u.ranked, u.tag, s.points, (row_number() OVER (ORDER BY s.points DESC, u.created_at, u.id))::int AS place
+    FROM s JOIN users u ON u.id = s.user_id WHERE s.points > 0)
+  SELECT * FROM r WHERE place <= 3 OR id = ${userId} ORDER BY place`;
 const shortName = name => { const [first, ...rest] = name.trim().split(/\s+/); return rest.length ? `${first} ${rest.at(-1)[0].toUpperCase()}.` : first; };
 
 const actions = {
   async ranking(req) {
-    const u = await currentUser(req);
-    for (const r of await sql`SELECT user_id, data FROM progress WHERE points IS NULL LIMIT 500`)
-      await sql`UPDATE progress SET points = ${score(clean(r.data).a)} WHERE user_id = ${r.user_id}`;
-    const top = await sql`SELECT u.id, u.name, p.points FROM progress p JOIN users u ON u.id = p.user_id
-      WHERE u.ranked AND p.points > 0 ORDER BY p.points DESC, u.created_at, u.id LIMIT 3`;
-    const [mine] = await sql`SELECT points FROM progress WHERE user_id = ${u.id}`;
-    const points = mine?.points || 0, hidden = u.ranked === false;
-    let place = null;
-    if (points > 0 && !hidden) {
-      const [r] = await sql`SELECT count(*)::int AS ahead FROM progress p JOIN users u ON u.id = p.user_id
-        WHERE u.ranked AND p.points > 0 AND (p.points > ${points} OR (p.points = ${points}
-          AND (u.created_at, u.id) < (SELECT created_at, id FROM users WHERE id = ${u.id})))`;
-      place = r.ahead + 1;
-    }
-    // seuls le prénom, l'initiale et les points des trois premiers sortent du serveur
-    return { top: top.map(r => ({ name: shortName(r.name), points: r.points, me: r.id === u.id })), me: { points, place, hidden } };
+    const u = await currentUser(req), month = monthOf(0), before = monthOf(1);
+    const rows = await board(month, u.id), past = await board(before, 0);
+    const [mine] = await sql`SELECT data FROM progress WHERE user_id = ${u.id}`;
+    const points = score(clean(mine?.data).a, month);
+    const place = rows.find(r => r.id === u.id)?.place || null;
+    // seuls le prénom, l'initiale et les points des premiers sortent du serveur
+    const show = async r => ({ name: isAnon(r) ? `Anonyme #${(await tagged(r)).tag}` : shortName(r.name), points: r.points, me: r.id === u.id });
+    return { month, top: await Promise.all(rows.filter(r => r.place <= 3).map(show)), me: { points, place },
+      champion: past[0] ? { ...await show(past[0]), month: before } : null };
   },
   async visibility(req, res, b) {
     const u = await currentUser(req);
-    const [n] = await sql`UPDATE users SET ranked = ${b.ranked === true} WHERE id = ${u.id} RETURNING *`;
+    const [n] = await sql`UPDATE users SET anon = ${b.anon === true}, ranked = true WHERE id = ${u.id} RETURNING *`;
     return { user: pub(n) };
   },
   async sync(req, res, b) {
@@ -129,10 +142,9 @@ const actions = {
       const [row] = await sql`SELECT data, version FROM progress WHERE user_id = ${u.id}`;
       const data = merge(clean(row?.data), incoming), json = JSON.stringify(data);
       if (row && JSON.stringify(clean(row.data)) === json) return { data };
-      const points = score(data.a);
       const saved = row
-        ? await sql`UPDATE progress SET data = ${json}::jsonb, points = ${points}, version = version + 1, updated_at = now() WHERE user_id = ${u.id} AND version = ${row.version} RETURNING version`
-        : await sql`INSERT INTO progress (user_id, data, points) VALUES (${u.id}, ${json}::jsonb, ${points}) ON CONFLICT (user_id) DO NOTHING RETURNING version`;
+        ? await sql`UPDATE progress SET data = ${json}::jsonb, version = version + 1, updated_at = now() WHERE user_id = ${u.id} AND version = ${row.version} RETURNING version`
+        : await sql`INSERT INTO progress (user_id, data) VALUES (${u.id}, ${json}::jsonb) ON CONFLICT (user_id) DO NOTHING RETURNING version`;
       if (saved.length) return { data };
     }
     throw new Refused(503, "Synchronisation occupée, réessayez.");
@@ -145,7 +157,7 @@ const actions = {
     const [u] = await sql`INSERT INTO users (email, name, password) VALUES (${email}, ${name}, ${hash}) ON CONFLICT (email) DO NOTHING RETURNING *`;
     if (!u) throw new Refused(409, "Un compte existe déjà avec cet e-mail.");
     await openSession(res, u.id);
-    return { user: pub(u) };
+    return { user: pub(await tagged(u)) };
   },
   async login(req, res, b) {
     const email = text(b.email, 254).toLowerCase(), password = typeof b.password === "string" ? b.password.slice(0, 128) : "";
@@ -158,7 +170,7 @@ const actions = {
     }
     await sql`UPDATE users SET fails = 0, locked_until = NULL WHERE id = ${u.id}`;
     await openSession(res, u.id);
-    return { user: pub(u) };
+    return { user: pub(await tagged(u)) };
   },
   async me(req) { return { user: pub(await currentUser(req)) }; },
   async profile(req, res, b) {
