@@ -28,10 +28,15 @@ const sub=(name,i)=>{const n=norm(name),r=(R[i]||[]).find(([re])=>re.test(n));re
 window.splitClass=(s)=>{if(!SHORT[s.i])return[s];const g=new Map();s.m.forEach(m=>{const k=sub(m.name,s.i).replace(" + inhibiteur de β-lactamase","")||"Autres";if(!g.has(k))g.set(k,[]);g.get(k).push(m)});
  return[...g].sort((a,b)=>a[0].localeCompare(b[0],"fr")).map(([k,m])=>({...s,name:s.i===78?k+" (céphalosporines)":k,m}))};
 window.subClass=m=>sub(m.name,m.S.i);
+/* corticoïdes par voie générale : valeurs usuelles (hydrocortisone = 1), à vérifier avec le cours */
+const CORT=[[/hydrocortisone/,20,"1","1","Courte (8 à 12 h)"],[/methylprednisolone/,4,"5","0,5","Intermédiaire (12 à 36 h)"],[/prednisolone/,5,"4","0,8","Intermédiaire (12 à 36 h)"],[/prednisone/,5,"4","0,8","Intermédiaire (12 à 36 h)"],[/triamcinolone/,4,"5","0","Intermédiaire (12 à 36 h)"],[/dexamethasone|betamethasone/,.75,"25 à 30","0","Longue (36 à 72 h)"]];
+window.cortico=m=>{if(m.S.i!==47)return null;const r=CORT.find(x=>x[0].test(norm(m.name)));return r?{dose:r[1],ai:r[2],mc:r[3],duree:r[4]}:null};
+window.corticoText=m=>{const c=cortico(m);return c?`Équivalence ${String(c.dose).replace(".",",")} mg · anti-inflammatoire ${c.ai} · minéralocorticoïde ${c.mc} · durée ${c.duree.toLowerCase()}`:""};
 const INFO={1:["Liste I","cadre rouge","Non renouvelable, sauf mention du médecin"],2:["Liste II","cadre vert","Renouvelable, sauf interdiction du médecin"],S:["Stupéfiant","ordonnance sécurisée","Nouvelle ordonnance à chaque fois"],0:["Liste non précisée","","La nomenclature ne l'indique pas : à vérifier sur la boîte"]};
 window.listesOf=m=>{const all=LISTES[m.name+"|"+m.S.i]||[],named=all.filter(x=>x[0]!=="0");return named.length?named:all};
 window.classSection=m=>{const h=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e},out=[],s=sub(m.name,m.S.i),ls=listesOf(m);
  if(s)out.push(h("p","subclass",s));
+ if(cortico(m))out.push(h("p","subclass",corticoText(m)));
  for(const[k,forms]of ls){const[label,frame,rule]=INFO[k],d=h("div","liste l"+k);d.append(h("b",null,label+(frame?" · "+frame:"")),h("span",null,rule));
   if(ls.length>1&&forms.length)d.append(h("small",null,"Formes : "+forms.join(", ")));out.push(d)}
  if(!ls.length)out.push(h("p","muted","Liste : non trouvée dans la nomenclature d'avril 2026."));

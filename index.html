@@ -1,5 +1,8 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Pharmed</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Pharmed">
 <meta name="claude:search" content="Pharmed : carte zoomable des médicaments de la nomenclature algérienne pour étudiants en médecine, en français. Liens entre médicaments voisins, marques, formes, dosages, mécanismes, cartes mémoire et QCM.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap">
@@ -403,7 +406,7 @@ function home(){const g=el("select",{"aria-label":"Système",id:"sg"},...G.map(x
  g.value=gi;s.value=si;g.onchange=()=>{gi=+g.value;si=-1;home()};s.onchange=()=>{si=+s.value;home()};
  const l=pool(),lv=[0,1,2,3].map(k=>l.filter(m=>Math.min(3,box[m.id]||0)===k).length),names=["À découvrir","En cours","Presque","Acquis"];
  const mode=(t,d,icon,on)=>el("button",{class:"mode",on},el("span",{"aria-hidden":"true"},icon),el("b",{},t),el("small",{},d));
- T$.replaceChildren(personalSummary(drugs.filter(m=>(box[m.id]||0)>=3).length,drugs.length),
+ T$.replaceChildren(...[personalSummary(drugs.filter(m=>(box[m.id]||0)>=3).length,drugs.length),window.classement?.()].filter(Boolean),
   el("section",{class:"panel"},g,s,
    el("div",{class:"levels",role:"img","aria-label":lv.map((n,i)=>`${names[i]} ${n}`).join(", ")},...lv.map((n,i)=>n?el("i",{class:"lv"+i,style:`flex:${n}`}):null)),
    el("div",{class:"legend-lv"},...lv.map((n,i)=>el("span",{},el("i",{class:"lv"+i}),`${names[i]} ${n}`)))),
@@ -428,16 +431,42 @@ const brandsOf=m=>{
 };
 function cards(target=null){const l=target?[target]:queue();let i=0,ok=0;startRun(l.length);(function next(){if(i>=l.length)return end(ok,l.length,()=>cards(target));const m=l[i];
  const lists=listesOf(m).map(x=>({1:"Liste I",2:"Liste II",S:"Stupéfiant",0:""})[x[0]]).filter(Boolean);
- const back=el("div",{class:"face back"},el("h2",{},m.name),el("div",{class:"tags"},...[m.S.name,subClass(m),...lists].filter(Boolean).map(t=>el("span",{},t))),badges(m),el("ol",{class:"chain"},...m.S.chain.map(t=>el("li",{},t))),...m.forms.map(([k,bs])=>el("p",{},el("b",{},k+" : "),bs.slice(0,6).map(b=>priorityBrands(m).includes(b[0])?"★ "+b[0]:b[0]).join(", ")+(bs.length>6?` et ${bs.length-6} autres`:""))),m.w?el("p",{class:"warn"},m.w):null);
+ const back=el("div",{class:"face back"},el("h2",{},m.name),el("div",{class:"tags"},...[m.S.name,subClass(m),...lists].filter(Boolean).map(t=>el("span",{},t))),badges(m),el("ol",{class:"chain"},...m.S.chain.map(t=>el("li",{},t))),window.cortico?.(m)?el("p",{},el("b",{},corticoText(m))):null,...m.forms.map(([k,bs])=>el("p",{},el("b",{},k+" : "),bs.slice(0,6).map(b=>priorityBrands(m).includes(b[0])?"★ "+b[0]:b[0]).join(", ")+(bs.length>6?` et ${bs.length-6} autres`:""))),m.w?el("p",{class:"warn"},m.w):null);
  const card=el("div",{class:"card",style:`--c:${m.G.c}`},el("div",{class:"face front"},el("span",{class:"tag"},m.G.name),el("h2",{},m.name),el("p",{class:"muted"},"Classe, mécanisme, formes et génériques ?"),dots(m)));
  const act=el("div",{class:"actions"},el("button",{class:"btn primary wide",on:()=>{card.classList.add("flipped");card.replaceChildren(back);act.replaceChildren(...[["À revoir",0],["Je savais",1]].map(([t,v])=>el("button",{class:"btn wide "+(v?"yes":"no"),on:()=>{answer(m,v,i);ok+=v;i++;next()}},t)),el("button",{class:"btn wide on-map",on:()=>select(m)},"Voir sur la carte"))}},"Voir la réponse"));
  frame(i,l.length,card,act)})()}
+/* questions : on évite celles dont la réponse se devine, les distracteurs viennent du même système */
+const mg=v=>String(Math.round(v*100)/100).replace(".",",")+" mg";
+const sharesMol=(x,list)=>x.parts.some(p=>list.some(y=>y.parts.includes(p)));
+const pick3=(a,near,far)=>{const u=[...new Set(shuf(near))].filter(x=>x!==a);if(u.length<3)u.push(...[...new Set(shuf(far))].filter(x=>x!==a&&!u.includes(x)));return u.slice(0,3)};
+function corticoQuestions(m){const c=cortico(m);if(!c)return[];
+ const all=drugs.filter(x=>cortico(x)),q=(kind,a,pool)=>({kind,subject:m.name,a,others:pick3(a,pool,[])}),out=[];
+ if(norm(m.name)!=="prednisone"){ // la question donnerait sa propre réponse
+ out.push(q("Quelle dose équivaut à 5 mg de prednisone ?",mg(c.dose),["20 mg","5 mg","4 mg","0,75 mg"]));
+ out.push(q("Quelle dose équivaut à 20 mg de prednisone ?",mg(c.dose*4),["80 mg","20 mg","16 mg","3 mg"]))}
+ out.push(q("Pouvoir anti-inflammatoire (hydrocortisone = 1) ?",c.ai,["1","4","5","25 à 30"]));
+ out.push(q("Activité minéralocorticoïde (hydrocortisone = 1) ?",c.mc,["1","0,8","0,5","0"]));
+ out.push(q("Quelle est sa durée d'action ?",c.duree,["Très courte (moins de 4 h)","Courte (8 à 12 h)","Intermédiaire (12 à 36 h)","Longue (36 à 72 h)"]));
+ const rank=x=>parseInt(cortico(x).ai,10),weaker=all.filter(x=>rank(x)<rank(m)).map(x=>x.name);
+ if(new Set(weaker).size>=3)out.push({kind:"Lequel a le pouvoir anti-inflammatoire le plus fort ?",subject:"Corticoïdes par voie générale",a:m.name,others:pick3(m.name,weaker,[])});
+ if(/^prednisone$/.test(norm(m.name)))out.push({kind:"En quel métabolite actif le foie la transforme-t-il ?",subject:m.name,a:"Prednisolone",others:["Méthylprednisolone","Hydrocortisone","Dexaméthasone"]});
+ return out}
+function classQuestions(m){const out=[],system=drugs.filter(x=>x.G===m.G),type=subClass(m);
+ if(type){const types=[...new Set(system.filter(x=>x.S===m.S).map(subClass))].filter(x=>x&&x!==type),near=[...new Set(system.map(subClass))].filter(x=>x&&x!==type);
+  const others=pick3(type,types,near);if(types.length&&others.length===3)out.push({kind:"De quel type précis s'agit-il ?",subject:m.name,a:type,others})}
+ if(!/^autres/i.test(m.S.name)){const mates=m.S.m.filter(x=>x!==m&&!sharesMol(x,[m]));
+  if(mates.length){const a=shuf(mates)[0].name,outside=x=>x.S!==m.S&&!sharesMol(x,m.S.m);
+   out.push({kind:"Lequel est de la même sous-classe que :",subject:m.name,a,others:pick3(a,system.filter(outside).map(x=>x.name),drugs.filter(outside).map(x=>x.name))})}
+  const subs=[...new Set(system.map(x=>x.S.name))].filter(x=>x!==m.S.name&&!/^autres/i.test(x));
+  if(subs.length>=3)out.push({kind:"Quelle est la sous-classe ?",subject:m.name,a:m.S.name,others:pick3(m.S.name,subs,[])})}
+ if(!out.length)out.push({kind:"Quelle est la sous-classe ?",subject:m.name,a:m.S.name,others:pick3(m.S.name,system.map(x=>x.S.name),S.map(x=>x.name).filter(x=>x!=="Autres"))});
+ return out}
 function quiz(){const l=queue();let i=0,ok=0;startRun(l.length);(function next(){if(i>=l.length)return end(ok,l.length,quiz);const m=l[i],br=brandsOf(m);let kind,subject,a,others;
- if(br.length&&Math.random()<.65){const priority=priorityBrands(m).filter(x=>br.includes(x));const b=priority.length&&Math.random()<.8?shuf(priority)[0]:shuf(br)[0];kind="Quelle est la DCI ?";subject=priority.includes(b)?"★ "+b:b;a=m.name;const bad=x=>x===m||x.forms.some(f=>f[1].some(y=>y[0]===b));others=shuf(drugs.filter(x=>x.G===m.G&&!bad(x)));if(others.length<3)others=shuf(drugs.filter(x=>!bad(x)));others=others.map(x=>x.name)}
- else{kind="Quelle est la sous-classe ?";subject=m.name;a=m.S.name;others=shuf([...new Set(S.map(s=>s.name))].filter(x=>x!==a&&x!=="Autres"))}
+ const hard=corticoQuestions(m);if(br.length&&Math.random()<(hard.length?.2:.45)){const priority=priorityBrands(m).filter(x=>br.includes(x));const b=priority.length&&Math.random()<.8?shuf(priority)[0]:shuf(br)[0];kind="Quelle est la DCI ?";subject=priority.includes(b)?"★ "+b:b;a=m.name;const bad=x=>x===m||x.forms.some(f=>f[1].some(y=>y[0]===b));others=shuf(drugs.filter(x=>x.G===m.G&&!bad(x)));if(others.length<3)others=shuf(drugs.filter(x=>!bad(x)));others=others.map(x=>x.name)}
+ else({kind,subject,a,others}=shuf(hard.length?hard:classQuestions(m))[0]);
  const opts=shuf([a,...[...new Set(others)].filter(x=>x!==a).slice(0,3)]),fb=el("div",{class:"feedback","aria-live":"polite"});let done=false;
  const bs=opts.map((o,k)=>el("button",{class:"opt",on:()=>{if(done)return;done=true;const good=o===a;answer(m,good,i);ok+=good;refresh(i);bs.forEach((b,j)=>{b.disabled=true;if(opts[j]===a){b.classList.add("good");b.firstChild.textContent="✓"}else if(j===k){b.classList.add("bad");b.firstChild.textContent="✕"}else b.classList.add("dim")});
-  fb.append(el("div",{class:"verdict "+(good?"ok":"ko")},el("b",{},good?(run.streak>2?`Bravo, ${run.streak} d'affilée !`:"Correct"):"Pas tout à fait"),el("span",{},good?"Maîtrise ":"Réponse : "+a+" · maîtrise ",dots(m))),el("div",{class:"actions"},el("button",{class:"btn wide",on:()=>select(m)},"Voir sur la carte"),el("button",{class:"btn primary wide",on:()=>{i++;next()}},i===l.length-1?"Voir le résultat":"Suivant")));fb.scrollIntoView({block:"nearest",behavior:"smooth"})}},el("span",{class:"key"},"ABCD"[k]),el("span",{},o)));
+  fb.append(el("div",{class:"verdict "+(good?"ok":"ko")},el("b",{},good?(run.streak>2?`Bravo, ${run.streak} d'affilée !`:"Correct"):"Pas tout à fait"),el("span",{},good?"Maîtrise ":"Réponse : "+a+" · maîtrise ",dots(m)),window.cortico?.(m)?el("span",{},corticoText(m)):null),el("div",{class:"actions"},el("button",{class:"btn wide",on:()=>select(m)},"Voir sur la carte"),el("button",{class:"btn primary wide",on:()=>{i++;next()}},i===l.length-1?"Voir le résultat":"Suivant")));fb.scrollIntoView({block:"nearest",behavior:"smooth"})}},el("span",{class:"key"},"ABCD"[k]),el("span",{},o)));
  frame(i,l.length,el("div",{class:"question"},el("small",{},kind),el("h2",{},subject),dots(m)),...bs,fb)})()}
 function ddiQuiz(){if(!window.ddi)return;const wait=el("p",{class:"muted center"},"Préparation des questions…");T$.append(wait);
  window.ddi.questions(pool()).then(l=>{if(!wait.isConnected)return;if(!l.length){wait.textContent="Pas assez d'interactions dans ce groupe. Choisissez un autre système.";return}let i=0,ok=0;startRun(l.length);(function next(){if(i>=l.length)return end(ok,l.length,ddiQuiz);const q=l[i],LV=window.ddi.LV,fb=el("div",{class:"feedback","aria-live":"polite"});let done=false;
@@ -470,3 +499,4 @@ document.fonts?.ready.then(redraw);
 
 <script src="sync.js"></script>
 <script src="auth.js"></script>
+<script src="pwa.js"></script>
