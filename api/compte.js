@@ -20,6 +20,8 @@ function db() {
     await sql`CREATE TABLE IF NOT EXISTS progress (
       user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data JSONB NOT NULL, version INT NOT NULL DEFAULT 1,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT true`;
+    await sql`ALTER TABLE progress ADD COLUMN IF NOT EXISTS points INT`;
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -32,7 +34,7 @@ async function checkPassword(p, stored) {
   const again = await hashPassword(p, stored.split(":")[0]);
   return timingSafeEqual(Buffer.from(again), Buffer.from(stored));
 }
-const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya });
+const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, ranked: u.ranked !== false });
 const cookie = (value, age) => `session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 class Refused extends Error { constructor(status, message) { super(message); this.status = status; } }
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -86,7 +88,39 @@ function merge(x, y) {
   return x;
 }
 
+/* classement : 10 points par bonne réponse, 100 réponses comptées par jour au plus, jamais de date future */
+function score(a) {
+  const last = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  let n = 0;
+  for (const [day, o] of Object.entries(a)) if (day <= last && day >= "2026-12-01") n += Math.min(100, Object.values(o).reduce((s, x) => s + x, 0));
+  return n * 10;
+}
+const shortName = name => { const [first, ...rest] = name.trim().split(/\s+/); return rest.length ? `${first} ${rest.at(-1)[0].toUpperCase()}.` : first; };
+
 const actions = {
+  async ranking(req) {
+    const u = await currentUser(req);
+    for (const r of await sql`SELECT user_id, data FROM progress WHERE points IS NULL LIMIT 500`)
+      await sql`UPDATE progress SET points = ${score(clean(r.data).a)} WHERE user_id = ${r.user_id}`;
+    const top = await sql`SELECT u.id, u.name, p.points FROM progress p JOIN users u ON u.id = p.user_id
+      WHERE u.ranked AND p.points > 0 ORDER BY p.points DESC, u.created_at, u.id LIMIT 3`;
+    const [mine] = await sql`SELECT points FROM progress WHERE user_id = ${u.id}`;
+    const points = mine?.points || 0, hidden = u.ranked === false;
+    let place = null;
+    if (points > 0 && !hidden) {
+      const [r] = await sql`SELECT count(*)::int AS ahead FROM progress p JOIN users u ON u.id = p.user_id
+        WHERE u.ranked AND p.points > 0 AND (p.points > ${points} OR (p.points = ${points}
+          AND (u.created_at, u.id) < (SELECT created_at, id FROM users WHERE id = ${u.id})))`;
+      place = r.ahead + 1;
+    }
+    // seuls le prénom, l'initiale et les points des trois premiers sortent du serveur
+    return { top: top.map(r => ({ name: shortName(r.name), points: r.points, me: r.id === u.id })), me: { points, place, hidden } };
+  },
+  async visibility(req, res, b) {
+    const u = await currentUser(req);
+    const [n] = await sql`UPDATE users SET ranked = ${b.ranked === true} WHERE id = ${u.id} RETURNING *`;
+    return { user: pub(n) };
+  },
   async sync(req, res, b) {
     const u = await currentUser(req);
     if (b.email !== u.email) throw new Refused(409, "Le compte connecté a changé.");
@@ -95,9 +129,10 @@ const actions = {
       const [row] = await sql`SELECT data, version FROM progress WHERE user_id = ${u.id}`;
       const data = merge(clean(row?.data), incoming), json = JSON.stringify(data);
       if (row && JSON.stringify(clean(row.data)) === json) return { data };
+      const points = score(data.a);
       const saved = row
-        ? await sql`UPDATE progress SET data = ${json}::jsonb, version = version + 1, updated_at = now() WHERE user_id = ${u.id} AND version = ${row.version} RETURNING version`
-        : await sql`INSERT INTO progress (user_id, data) VALUES (${u.id}, ${json}::jsonb) ON CONFLICT (user_id) DO NOTHING RETURNING version`;
+        ? await sql`UPDATE progress SET data = ${json}::jsonb, points = ${points}, version = version + 1, updated_at = now() WHERE user_id = ${u.id} AND version = ${row.version} RETURNING version`
+        : await sql`INSERT INTO progress (user_id, data, points) VALUES (${u.id}, ${json}::jsonb, ${points}) ON CONFLICT (user_id) DO NOTHING RETURNING version`;
       if (saved.length) return { data };
     }
     throw new Refused(503, "Synchronisation occupée, réessayez.");
