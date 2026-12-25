@@ -42,6 +42,7 @@ button.st-row{width:100%;border:0;background:none;color:var(--fg);font:inherit;f
 .st-more form{padding:4px 16px 16px}.st-more form p{margin:0;color:var(--mut);font-size:13px}.st-more form label{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--mut)}
 .st-more input{font:inherit;font-size:16px;font-weight:400;color:var(--fg);background:var(--soft);border:2px solid transparent;border-radius:11px;padding:11px 12px;width:100%;box-sizing:border-box;outline:0}.st-more input:focus{border-color:var(--acc)}
 .st-more form .au-msg{color:#E5484D}.st-more form .au-msg.ok{color:#1F9D55}.st-more form .au-msg:empty{display:none}.st-danger .au-go{background:#E5484D}
+.st-val{color:var(--mut)}.st-row input.st-switch{flex:none;-webkit-appearance:none;appearance:none;width:51px;height:31px;padding:0;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}.st-switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .2s}.st-row input.st-switch:checked{background:#30B158}.st-switch:checked::after{transform:translateX(20px)}.st-hint{margin:0;padding:12px 16px;font-size:13px;color:var(--mut)}.st-hint[hidden]{display:none}
 .st-state{margin:7px 16px 0;font-size:12.5px;color:var(--mut)}.st-state:empty{display:none}.st-state.ok{color:#1F9D55}.st-state.bad{color:#E5484D}.st-state+section{margin-top:22px}
 @keyframes st-up{from{opacity:0;transform:translateY(40px)}}
 @media(prefers-reduced-motion:reduce){.st-panel{animation:none}}
@@ -52,9 +53,12 @@ button.st-row{width:100%;border:0;background:none;color:var(--fg);font:inherit;f
 document.head.append(Object.assign(document.createElement("style"),{textContent:css}));
 
 const h=(tag,a={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(a))k.startsWith("on")?e.addEventListener(k.slice(2),v):v===false?0:e.setAttribute(k,v===true?"":v);e.append(...kids.filter(x=>x!=null&&x!==false));return e};
-const api=async(action,data={})=>{let r;try{r=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...data})})}catch{throw Object.assign(new Error("Pas de connexion au serveur."),{offline:true})}
+const api=async(action,data={})=>{let r;try{r=await fetch("/api/compte",{method:"POST",signal:AbortSignal.timeout?.(20000),headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...data})})}catch{throw Object.assign(new Error("Pas de connexion au serveur."),{offline:true})}
  const j=await r.json().catch(()=>null);if(!r.ok||!j)throw Object.assign(new Error(j?.error||"Le service de comptes n'est pas encore configuré."),{status:r.status});return j};
 const flag=v=>{try{v===undefined?0:v?localStorage.setItem("pharmed-in","1"):localStorage.removeItem("pharmed-in");return localStorage.getItem("pharmed-in")}catch{return null}};
+
+/* le profil est gardé sur l'appareil pour ouvrir l'application sans réseau */
+const keep=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}return null};
 
 const root=h("div",{id:"auth",role:"dialog","aria-modal":"true","aria-label":"Connexion"}),sheet=h("div",{id:"account",hidden:true,role:"dialog","aria-modal":"true","aria-label":"Mon compte"});
 document.body.append(root,sheet);
@@ -71,8 +75,8 @@ function welcome(mode="signup"){const up=mode==="signup";
  const tab=(m,t)=>h("button",{type:"button","aria-pressed":String(m===mode),onclick:()=>welcome(m)},t);
  const card=h("div",{class:"au-card"},h("div",{class:"au-tabs"},tab("signup","Créer un compte"),tab("login","Se connecter")),h("h2",{},up?"Bienvenue":"Bon retour"),
   form([up&&field("Nom",{name:"name",autocomplete:"name",required:true,maxlength:60}),field("E-mail",{name:"email",type:"email",autocomplete:"email",required:true}),field("Mot de passe",{name:"password",type:"password",autocomplete:up?"new-password":"current-password",required:true,minlength:8})].filter(Boolean),
-   up?"Créer mon compte":"Se connecter",async d=>{const{user:u}=await api(mode==="signup"?"signup":"login",d);enter(u)}),
-  h("p",{},up?"Au moins 8 caractères. Votre e-mail, votre profil et votre wilaya sont enregistrés avec votre compte.":"Mot de passe oublié ? La réinitialisation par e-mail n'est pas encore disponible."));
+   up?"Créer mon compte":"Se connecter",async d=>{const{user:u}=await api(mode==="signup"?"signup":"login",d);keep("pharmed-out",null);enter(u)}),
+  h("p",{},up?"Au moins 8 caractères. Votre e-mail, votre profil et votre wilaya sont enregistrés avec votre compte. Les trois premiers du classement sont affichés (prénom et initiale), désactivable dans les réglages.":"Mot de passe oublié ? La réinitialisation par e-mail n'est pas encore disponible."));
  show([brand(),card],true)}
 
 function profileForm(label,after){let role=user.role||"";
@@ -86,6 +90,12 @@ const onboarding=()=>show(h("div",{class:"au-card"},h("h2",{},`Bonjour ${user.na
 
 let saving=Promise.resolve();
 const avatar=()=>user.name.trim()[0].toUpperCase();
+function appGroup(group){const app=window.pharmedApp;if(!app)return null;
+ const line=(label,value)=>h("div",{class:"st-row"},h("span",{},label),h("span",{class:"st-val"},value));
+ const hint=h("p",{class:"st-hint",hidden:true},app.hint());
+ return group("Application",line("Hors ligne",app.ready()?"Prêt ✓":"Pas encore prêt"),
+  app.installed()?null:h("button",{class:"st-row st-center",type:"button",onclick:()=>{if(app.canPrompt())app.install();else hint.hidden=!hint.hidden}},"Installer sur cet appareil"),
+  app.installed()?null:hint)}
 function account(){const back=document.activeElement;
  const close=()=>{document.activeElement?.blur();sheet.hidden=true;document.removeEventListener("keydown",esc);back?.focus?.()},esc=e=>{if(e.key==="Escape")close()};
  const pic=h("div",{class:"st-pic","aria-hidden":"true"},avatar()),title=h("h3",{},user.name),state=h("p",{class:"st-state",role:"status"});
@@ -99,8 +109,9 @@ function account(){const back=document.activeElement;
  const save=()=>{extra();if(!name.value.trim())name.value=user.name;
   if(role.value==="autre"&&!detail.value.trim())return say("Précisez votre profil pour l'enregistrer.","bad");
   const data={name:name.value.trim(),role:role.value,detail:detailRow.hidden?"":detail.value.trim(),wilaya:wil.value},me=user;say("Enregistrement…");
-  saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;title.textContent=user.name;pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("✓ Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
+  saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;keep("pharmed-user",user);title.textContent=user.name;pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("✓ Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
  for(const c of [name,role,detail,wil])c.addEventListener("change",save);
+ const shown=h("input",{type:"checkbox",class:"st-switch",role:"switch",checked:user.ranked!==false,onchange:async()=>{try{const r=await api("visibility",{ranked:shown.checked});user=r.user;keep("pharmed-user",user);window.classement?.reset();say("✓ Modifications enregistrées","ok")}catch(x){shown.checked=!shown.checked;say(x.message,"bad")}}});
  const group=(label,...rows)=>h("section",{},label&&h("h4",{},label),h("div",{class:"st-group"},...rows));
  const more=(text,fields,label,run,cls="")=>h("details",{class:"st-more "+cls},h("summary",{class:"st-row"},h("span",{},text)),form(fields,label,run));
  const done=h("button",{type:"button",class:"st-done",onclick:close},"OK");
@@ -108,17 +119,24 @@ function account(){const back=document.activeElement;
   h("div",{class:"st-bar"},h("h2",{},"Réglages"),done),
   h("div",{class:"st-me"},pic,title,h("p",{},user.email),h("p",{class:"st-sync",id:"au-sync"},window.pharmedSync?.status()||"")),
   group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil)),state,
+  group("Classement",row("Apparaître au classement",shown),h("p",{class:"st-hint"},"Les trois premiers sont visibles par tous : prénom, initiale et points.")),
+  appGroup(group),
   group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
-  group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{}leave()}},"Se déconnecter")),
+  group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")),
   group("",more("Supprimer mon compte",[h("p",{},"Votre compte et votre progression enregistrée seront supprimés. Cette action est définitive."),field("Mot de passe",{name:"password",type:"password",autocomplete:"current-password"})],"Supprimer définitivement",async d=>{await api("remove",d);leave()},"st-danger")))));
  const sy=sheet.querySelector(".st-sync"),dot=()=>sy.classList.toggle("wait",!sy.textContent.startsWith("Progression"));new MutationObserver(dot).observe(sy,{childList:true});dot();
  sheet.hidden=false;document.addEventListener("keydown",esc);done.focus({preventScroll:true})}
 
-function enter(u){user=u;flag(true);if(u&&!u.role)return onboarding();lock(false);window.pharmedSync?.start(u);
+function enter(u){user=u;flag(true);if(u&&!u.role)return onboarding();keep("pharmed-user",u);lock(false);window.pharmedSync?.start(u);
  let b=document.getElementById("au-me");if(!b){b=h("button",{id:"au-me",type:"button","aria-label":"Mon compte",onclick:account});document.querySelector("header .icon")?.after(b)}
  b.textContent=avatar()}
-function leave(){window.pharmedSync?.stop();flag(false);user=null;sheet.hidden=true;document.getElementById("au-me")?.remove();welcome("login")}
+function leave(){window.pharmedSync?.stop();flag(false);keep("pharmed-user",null);user=null;sheet.hidden=true;document.getElementById("au-me")?.remove();welcome("login")}
 
-show(h("p",{style:"text-align:center;color:var(--mut)"},"Chargement…"));
-api("me").then(r=>enter(r.user)).catch(e=>{if(e.offline&&flag())return lock(false);welcome(flag()?"login":"signup");if(e.status!==401){const m=root.querySelector(".au-msg");if(m)m.textContent=e.message}});
+const boot=()=>api("me").then(r=>enter(r.user)).catch(e=>{if(e.offline&&flag())return lock(false);welcome(flag()?"login":"signup");if(e.status!==401){const m=root.querySelector(".au-msg");if(m)m.textContent=e.message}});
+const known=flag()&&keep("pharmed-user");
+if(known){enter(known); // ouverture immédiate, la session est vérifiée ensuite
+ api("me").then(r=>{if(user)enter(r.user)}).catch(e=>{if(e.status===401)leave()})}
+else{show(h("p",{style:"text-align:center;color:var(--mut)"},"Chargement…"));
+ if(keep("pharmed-out"))api("logout").then(()=>{keep("pharmed-out",null);welcome("login")},()=>welcome("login"));
+ else boot()}
 })();

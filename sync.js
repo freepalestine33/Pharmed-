@@ -1,6 +1,7 @@
 /* Synchronisation de la progression entre les appareils d'un même compte */
 (()=>{
-let email=null,timer=0,busy=false,again=false,applying=false,last=0,failed=false;
+let email=null,timer=0,busy=false,again=false,applying=false,last=0,failed=false,dirty=false,since=0,retry=0,wait=30000;
+/* le serveur n'est appelé que s'il y a quelque chose à envoyer, ou au retour sur l'application */
 const device=(()=>{try{let d=localStorage.getItem("pharmed-device");if(!d){d=Math.random().toString(36).slice(2,12).padEnd(8,"0");localStorage.setItem("pharmed-device",d)}return d}catch{return"appareil0"}})();
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 function collect(){const m={},d={},a={},t=box.t||{},tt=box.tt||{},todo=box.todo||{},act=box.activity||{},dev=box.dev||{};
@@ -20,19 +21,46 @@ function apply(remote){const before=JSON.stringify(collect()),all=merge(collect(
  applying=true;save();applying=false;
  if(JSON.stringify(collect())!==before)window.pharmed?.refresh()}
 const status=()=>!email?"":failed?"Synchronisation en attente de connexion.":last?`Progression synchronisée à ${new Date(last).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}.`:"Synchronisation…";
-async function sync(keepalive=false){clearTimeout(timer);if(!email)return;if(busy){again=true;return}busy=true;const who=email;
+async function sync(keepalive=false){clearTimeout(timer);clearTimeout(retry);if(!email)return;if(busy){again=true;return}busy=true;const who=email;dirty=false;since=0;
  try{const body=JSON.stringify({action:"sync",email:who,data:collect()});
   const r=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body,keepalive:keepalive&&body.length<60000});
-  if(!r.ok)throw 0;const j=await r.json();if(email===who){apply(j.data);last=Date.now();failed=false}}catch{failed=true}
- busy=false;const el=document.getElementById("au-sync");if(el)el.textContent=status();if(again){again=false;soon()}}
-const soon=()=>{if(applying||!email)return;clearTimeout(timer);timer=setTimeout(sync,1500)};
-window.onProgress=soon;
+  if(!r.ok)throw 0;const j=await r.json();if(email===who){apply(j.data);last=Date.now();failed=false;wait=30000}}catch{failed=true;dirty=true;if(email===who){retry=setTimeout(()=>{if(document.visibilityState==="visible")sync()},wait);wait=Math.min(wait*2,300000)}}
+ busy=false;const el=document.getElementById("au-sync");if(el)el.textContent=status();if(again){again=false;if(dirty)arm()}}
+/* les réponses sont regroupées : envoi 20 s après la dernière, et au plus tard après 2 min */
+const arm=()=>{clearTimeout(timer);since=since||Date.now();timer=setTimeout(()=>sync(),Math.max(0,Math.min(20000,since+120000-Date.now())))};
+window.onProgress=()=>{if(applying||!email)return;dirty=true;arm()};
+const back=()=>{if(dirty||Date.now()-last>60000)sync()};
 window.pharmedSync={status,
  start(u){if(email===u.email)return;email=u.email;last=0;
   if(box.owner&&box.owner!==email){box={};window.pharmed?.refresh()} // autre compte sur le même appareil
   box.owner=email;applying=true;save();applying=false;sync()},
- flush:()=>sync(),stop(){email=null;clearTimeout(timer)}};
-document.addEventListener("visibilitychange",()=>sync(document.visibilityState==="hidden"));
-addEventListener("online",()=>sync());addEventListener("pagehide",()=>sync(true));
-setInterval(()=>{if(document.visibilityState==="visible")sync()},30000);
+ flush:()=>sync(),settle:()=>dirty?sync():Promise.resolve(),email:()=>email,stop(){email=null;dirty=false;since=0;clearTimeout(timer);clearTimeout(retry)}};
+/* classement, affiché dans Mémoriser */
+const css=document.createElement("style");
+css.textContent=`.rank h3{display:flex;justify-content:space-between;margin:0 0 6px}.rank ol{list-style:none;margin:0;padding:0}
+.rank li,.rank .you{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px}.rank li>i{font-style:normal;font-size:22px;width:28px;text-align:center}.rank li>b,.rank .you>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rank li.me{background:color-mix(in srgb,var(--acc) 12%,transparent)}.rank .you{margin-top:8px;background:var(--soft)}.rank .you>i{font-style:normal;font-weight:700;color:var(--acc);min-width:28px;text-align:center}.rank p{margin:8px 2px 0;font-size:12px;color:var(--mut)}`;
+document.head.append(css);
+let seen=null,at=0;
+const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+function draw(box_,data,note){const title=node("h3",null,"Classement"),list=node("ol"),me=data?.me,parts=[title];
+ (data?.top||[]).forEach((r,i)=>{const li=node("li",r.me?"me":"");li.append(node("i",null,["🥇","🥈","🥉"][i]),node("b",null,r.name),node("span",null,`${r.points.toLocaleString("fr-FR")} pts`));list.append(li)});
+ if(data){if(data.top.length)parts.push(list);
+  const you=node("div","you");
+  if(me.place)you.append(node("i",null,me.place===1?"1er":`${me.place}e`),node("b",null,"Votre place"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
+  else you.append(node("b",null,me.hidden?"Vous êtes masqué du classement":"Répondez juste pour entrer au classement"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
+  parts.push(you)}
+ parts.push(node("p",null,note||"10 points par bonne réponse, 1 000 points par jour au maximum."));box_.replaceChildren(...parts)}
+async function load(box_){const who=email,key="pharmed-rank";
+ if(seen?.who!==who){seen=null;at=0;try{const s=JSON.parse(localStorage.getItem(key));if(s?.who===who)seen=s}catch{}}
+ draw(box_,seen?.data,seen?null:"Chargement…");const pending=dirty;await window.pharmedSync.settle();
+ if(seen&&!pending&&Date.now()-at<60000)return;
+ try{const r=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ranking"})});if(!r.ok)throw 0;const data=await r.json();if(email!==who)return;
+  seen={who,data};at=Date.now();try{localStorage.setItem(key,JSON.stringify(seen))}catch{}draw(box_,data)}
+ catch{draw(box_,seen?.data,seen?"Hors ligne : dernier classement connu.":"Le classement s'affichera dès que la connexion reviendra.")}}
+window.classement=()=>{if(!email)return null;const s=node("section","panel rank");s.setAttribute("aria-label","Classement");load(s);return s};
+window.classement.reset=()=>{at=0};
+
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="hidden")back();else if(dirty)sync(true)});
+addEventListener("focus",back);addEventListener("online",()=>sync());addEventListener("pagehide",()=>{if(dirty)sync(true)});
 })();
