@@ -39,20 +39,26 @@ window.pharmedSync={status,
 const css=document.createElement("style");
 css.textContent=`.rank h3{display:flex;justify-content:space-between;margin:0 0 6px}.rank ol{list-style:none;margin:0;padding:0}
 .rank li,.rank .you{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px}.rank li>i{font-style:normal;font-size:22px;width:28px;text-align:center}.rank li>b,.rank .you>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
-.rank li.me{background:color-mix(in srgb,var(--acc) 12%,transparent)}.rank .you{margin-top:8px;background:var(--soft)}.rank .you>i{font-style:normal;font-weight:700;color:var(--acc);min-width:28px;text-align:center}.rank p{margin:8px 2px 0;font-size:12px;color:var(--mut)}`;
+.rank li.me{background:color-mix(in srgb,var(--acc) 12%,transparent)}.rank .you{margin-top:8px;background:var(--soft)}.rank .you>i{font-style:normal;font-weight:700;color:var(--acc);min-width:28px;text-align:center}.rank p{margin:8px 2px 0;font-size:12px;color:var(--mut)}.rank .champ{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:10px;border-radius:12px;background:rgba(242,184,40,.16)}.champ>i{font-style:normal;font-size:24px;width:28px;text-align:center}.champ>div{flex:1;min-width:0}.champ small{display:block;font-size:11.5px;color:var(--mut)}.champ b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank .invite{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);font-weight:600;cursor:pointer}`;
 document.head.append(css);
 let seen=null,at=0;
+const monthName=m=>new Date(m+"-15T12:00:00").toLocaleDateString("fr-FR",{month:"long"});
+const thisMonth=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`};
+const de=m=>(/^[ao]/.test(monthName(m))?"d'":"de ")+monthName(m);
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-function draw(box_,data,note){const title=node("h3",null,"Classement"),list=node("ol"),me=data?.me,parts=[title];
+function draw(box_,data,note){const month=data?.month||thisMonth(),title=node("h3",null,`Classement ${de(month)}`),list=node("ol"),me=data?.me,parts=[title],c=data?.champion;
+ if(c){const w=node("div","champ"),t=node("div");t.append(node("small",null,`Champion ${de(c.month)}`),node("b",null,c.name));w.append(node("i",null,"👑"),t,node("span",null,`${c.points.toLocaleString("fr-FR")} pts`));parts.push(w)}
  (data?.top||[]).forEach((r,i)=>{const li=node("li",r.me?"me":"");li.append(node("i",null,["🥇","🥈","🥉"][i]),node("b",null,r.name),node("span",null,`${r.points.toLocaleString("fr-FR")} pts`));list.append(li)});
  if(data){if(data.top.length)parts.push(list);
   const you=node("div","you");
   if(me.place)you.append(node("i",null,me.place===1?"1er":`${me.place}e`),node("b",null,"Votre place"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
   else you.append(node("b",null,me.hidden?"Vous êtes masqué du classement":"Répondez juste pour entrer au classement"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
   parts.push(you)}
- parts.push(node("p",null,note||"10 points par bonne réponse, 1 000 points par jour au maximum."));box_.replaceChildren(...parts)}
+ parts.push(node("p",null,note||`Classement ${de(month)}, remis à zéro le 1er de chaque mois. 10 points par bonne réponse, 1 000 par jour au maximum.`));
+ const invite=node("button","invite","📤 Inviter des amis");invite.type="button";invite.onclick=()=>window.pharmedShare?.();parts.push(invite);box_.replaceChildren(...parts)}
 async function load(box_){const who=email,key="pharmed-rank";
  if(seen?.who!==who){seen=null;at=0;try{const s=JSON.parse(localStorage.getItem(key));if(s?.who===who)seen=s}catch{}}
+ if(seen&&seen.data.month!==thisMonth()){seen=null;at=0}
  draw(box_,seen?.data,seen?null:"Chargement…");const pending=dirty;await window.pharmedSync.settle();
  if(seen&&!pending&&Date.now()-at<60000)return;
  try{const r=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ranking"})});if(!r.ok)throw 0;const data=await r.json();if(email!==who)return;

@@ -42,7 +42,7 @@ button.st-row{width:100%;border:0;background:none;color:var(--fg);font:inherit;f
 .st-more form{padding:4px 16px 16px}.st-more form p{margin:0;color:var(--mut);font-size:13px}.st-more form label{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--mut)}
 .st-more input{font:inherit;font-size:16px;font-weight:400;color:var(--fg);background:var(--soft);border:2px solid transparent;border-radius:11px;padding:11px 12px;width:100%;box-sizing:border-box;outline:0}.st-more input:focus{border-color:var(--acc)}
 .st-more form .au-msg{color:#E5484D}.st-more form .au-msg.ok{color:#1F9D55}.st-more form .au-msg:empty{display:none}.st-danger .au-go{background:#E5484D}
-.st-val{color:var(--mut)}.st-row input.st-switch{flex:none;-webkit-appearance:none;appearance:none;width:51px;height:31px;padding:0;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}.st-switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .2s}.st-row input.st-switch:checked{background:#30B158}.st-switch:checked::after{transform:translateX(20px)}.st-hint{margin:0;padding:12px 16px;font-size:13px;color:var(--mut)}.st-hint[hidden]{display:none}
+.st-badge{padding:4px 12px;border-radius:99px;font-size:13.5px;font-weight:600;color:var(--mut);background:var(--soft)}.st-badge.ok{color:#1F9D55;background:rgba(48,177,88,.16)}.st-group .rank{margin:0;border:0;border-radius:0;box-shadow:none;background:none;padding:8px 10px 10px}.st-group .rank h3,.st-group .rank .invite{display:none}.st-row input.st-switch{flex:none;-webkit-appearance:none;appearance:none;width:51px;height:31px;padding:0;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}.st-switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .2s}.st-row input.st-switch:checked{background:#30B158}.st-switch:checked::after{transform:translateX(20px)}.st-hint{margin:0;padding:12px 16px;font-size:13px;color:var(--mut)}.st-hint[hidden]{display:none}
 .st-state{margin:7px 16px 0;font-size:12.5px;color:var(--mut)}.st-state:empty{display:none}.st-state.ok{color:#1F9D55}.st-state.bad{color:#E5484D}.st-state+section{margin-top:22px}
 @keyframes st-up{from{opacity:0;transform:translateY(40px)}}
 @media(prefers-reduced-motion:reduce){.st-panel{animation:none}}
@@ -93,8 +93,9 @@ const avatar=()=>user.name.trim()[0].toUpperCase();
 function appGroup(group){const app=window.pharmedApp;if(!app)return null;
  const line=(label,value)=>h("div",{class:"st-row"},h("span",{},label),h("span",{class:"st-val"},value));
  const hint=h("p",{class:"st-hint",hidden:true},app.hint());
- return group("Application",line("Hors ligne",app.ready()?"Prêt ✓":"Pas encore prêt"),
-  app.installed()?null:h("button",{class:"st-row st-center",type:"button",onclick:()=>{if(app.canPrompt())app.install();else hint.hidden=!hint.hidden}},"Installer sur cet appareil"),
+ const badge=(label,ok,text)=>h("div",{class:"st-row"},h("span",{},label),h("span",{class:"st-badge"+(ok?" ok":"")},text));
+ return group("Application",badge("Hors ligne",app.ready(),app.ready()?"✓ Prêt":"Préparation…"),
+  app.installed()?badge("Installation",true,"✓ Installée"):h("button",{class:"st-row st-center",type:"button",onclick:()=>{if(app.canPrompt())app.install();else hint.hidden=!hint.hidden}},"Installer sur cet appareil"),
   app.installed()?null:hint)}
 function account(){const back=document.activeElement;
  const close=()=>{document.activeElement?.blur();sheet.hidden=true;document.removeEventListener("keydown",esc);back?.focus?.()},esc=e=>{if(e.key==="Escape")close()};
@@ -111,7 +112,8 @@ function account(){const back=document.activeElement;
   const data={name:name.value.trim(),role:role.value,detail:detailRow.hidden?"":detail.value.trim(),wilaya:wil.value},me=user;say("Enregistrement…");
   saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;keep("pharmed-user",user);title.textContent=user.name;pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("✓ Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
  for(const c of [name,role,detail,wil])c.addEventListener("change",save);
- const shown=h("input",{type:"checkbox",class:"st-switch",role:"switch",checked:user.ranked!==false,onchange:async()=>{try{const r=await api("visibility",{ranked:shown.checked});user=r.user;keep("pharmed-user",user);window.classement?.reset();say("✓ Modifications enregistrées","ok")}catch(x){shown.checked=!shown.checked;say(x.message,"bad")}}});
+ const ranking=()=>window.classement?.()||null;
+ const shown=h("input",{type:"checkbox",class:"st-switch",role:"switch",checked:user.ranked!==false,onchange:async()=>{try{const r=await api("visibility",{ranked:shown.checked});user=r.user;keep("pharmed-user",user);window.classement?.reset();sheet.querySelector(".rank")?.replaceWith(ranking());say("✓ Modifications enregistrées","ok")}catch(x){shown.checked=!shown.checked;say(x.message,"bad")}}});
  const group=(label,...rows)=>h("section",{},label&&h("h4",{},label),h("div",{class:"st-group"},...rows));
  const more=(text,fields,label,run,cls="")=>h("details",{class:"st-more "+cls},h("summary",{class:"st-row"},h("span",{},text)),form(fields,label,run));
  const done=h("button",{type:"button",class:"st-done",onclick:close},"OK");
@@ -119,8 +121,9 @@ function account(){const back=document.activeElement;
   h("div",{class:"st-bar"},h("h2",{},"Réglages"),done),
   h("div",{class:"st-me"},pic,title,h("p",{},user.email),h("p",{class:"st-sync",id:"au-sync"},window.pharmedSync?.status()||"")),
   group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil)),state,
-  group("Classement",row("Apparaître au classement",shown),h("p",{class:"st-hint"},"Les trois premiers sont visibles par tous : prénom, initiale et points.")),
+  group("Classement",ranking(),row("Apparaître au classement",shown)),
   appGroup(group),
+  group("",h("button",{class:"st-row st-center",type:"button",onclick:()=>window.pharmedShare?.()},"📤 Partager avec vos amis")),
   group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
   group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")),
   group("",more("Supprimer mon compte",[h("p",{},"Votre compte et votre progression enregistrée seront supprimés. Cette action est définitive."),field("Mot de passe",{name:"password",type:"password",autocomplete:"current-password"})],"Supprimer définitivement",async d=>{await api("remove",d);leave()},"st-danger")))));
