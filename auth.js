@@ -2,7 +2,7 @@
 (()=>{
 const WILAYAS=["Adrar","Chlef","Laghouat","Oum El Bouaghi","Batna","Béjaïa","Biskra","Béchar","Blida","Bouira","Tamanrasset","Tébessa","Tlemcen","Tiaret","Tizi Ouzou","Alger","Djelfa","Jijel","Sétif","Saïda","Skikda","Sidi Bel Abbès","Annaba","Guelma","Constantine","Médéa","Mostaganem","M'Sila","Mascara","Ouargla","Oran","El Bayadh","Illizi","Bordj Bou Arreridj","Boumerdès","El Tarf","Tindouf","Tissemsilt","El Oued","Khenchela","Souk Ahras","Tipaza","Mila","Aïn Defla","Naâma","Aïn Témouchent","Ghardaïa","Relizane","Timimoun","Bordj Badji Mokhtar","Ouled Djellal","Béni Abbès","In Salah","In Guezzam","Touggourt","Djanet","El M'Ghair","El Meniaa","Aflou","Barika","El Kantara","Bir El Ater","El Aricha","Ksar Chellala","Aïn Ouessara","Messaad","Ksar El Boukhari","Bou Saâda","El Abiodh Sidi Cheikh"];
 const ROLES=[["etudiant","🎓","Étudiant en médecine"],["interne","🩺","Interne"],["resident","🏥","Résident"],["generaliste","👨‍⚕️","Médecin généraliste"],["specialiste","🔬","Médecin spécialiste"],["pharmacien","💊","Pharmacien"],["autre","✨","Autre"]];
-const FEATURES=[["🗺️","La carte des médicaments","Plus de 1 000 DCI du marché algérien, classées par système."],["🧬","Où ça agit","Un schéma et des tableaux comparatifs pour comprendre."],["📋","Listes et classes","Liste I, Liste II, stupéfiants, générations et types."],["🧠","Mémoriser","Cartes, QCM et suivi de votre progression."]];
+const FEATURES=[["🗺️","La carte des médicaments","Plus de 1 000 DCI du marché algérien, classées par système."],["🧬","Où ça agit","Un schéma et des tableaux comparatifs pour comprendre."],["📋","Listes et classes","Liste I, Liste II, stupéfiants, générations et types."],["⚠️","Interactions","Vérifiez une ordonnance et les associations à éviter."],["🧠","Mémoriser","Cartes, QCM et suivi de votre progression."],["🔄","Sur tous vos appareils","Votre progression vous suit avec votre compte."]];
 const css=`
 #auth,#account{position:fixed;inset:0;z-index:1000;background:var(--bg);color:var(--fg);overflow-y:auto;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif}
 #auth[hidden],#account[hidden]{display:none}
@@ -65,17 +65,17 @@ const onboarding=()=>show(h("div",{class:"au-card"},h("h2",{},`Bonjour ${user.na
 
 function account(){const close=()=>{sheet.hidden=true};
  const sub=(title,fields,label,run,cls="")=>h("details",{class:cls},h("summary",{},title),form(fields,label,run));
- sheet.replaceChildren(h("div",{class:"au-wrap",onclick:e=>{if(e.target===e.currentTarget)close()}},h("div",{class:"au-card"},h("h2",{},user.name),h("p",{},user.email),
+ sheet.replaceChildren(h("div",{class:"au-wrap",onclick:e=>{if(e.target===e.currentTarget)close()}},h("div",{class:"au-card"},h("h2",{},user.name),h("p",{},user.email),h("p",{id:"au-sync"},window.pharmedSync?.status()||""),
   profileForm("Enregistrer",()=>"Profil enregistré."),
   sub("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe",{name:"password",type:"password",autocomplete:"new-password"})],"Changer",async d=>{await api("password",d);return"Mot de passe changé."}),
   sub("Supprimer mon compte",[h("p",{},"Cette action est définitive."),field("Mot de passe",{name:"password",type:"password",autocomplete:"current-password"})],"Supprimer définitivement",async d=>{await api("remove",d);leave()},"au-danger"),
-  h("button",{class:"au-plain au-danger",type:"button",onclick:async()=>{try{await api("logout")}catch{}leave()}},"Se déconnecter"),
+  h("button",{class:"au-plain au-danger",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{}leave()}},"Se déconnecter"),
   h("button",{class:"au-plain",type:"button",onclick:close},"Fermer"))));sheet.hidden=false}
 
-function enter(u){user=u;flag(true);if(u&&!u.role)return onboarding();lock(false);
+function enter(u){user=u;flag(true);if(u&&!u.role)return onboarding();lock(false);window.pharmedSync?.start(u);
  let b=document.getElementById("au-me");if(!b){b=h("button",{id:"au-me",type:"button","aria-label":"Mon compte",onclick:account});document.querySelector("header .icon")?.after(b)}
  b.textContent=u.name.trim()[0].toUpperCase()}
-function leave(){flag(false);user=null;sheet.hidden=true;document.getElementById("au-me")?.remove();welcome("login")}
+function leave(){window.pharmedSync?.stop();flag(false);user=null;sheet.hidden=true;document.getElementById("au-me")?.remove();welcome("login")}
 
 show(h("p",{style:"text-align:center;color:var(--mut)"},"Chargement…"));
 api("me").then(r=>enter(r.user)).catch(e=>{if(e.offline&&flag())return lock(false);welcome(flag()?"login":"signup");if(e.status!==401){const m=root.querySelector(".au-msg");if(m)m.textContent=e.message}});
