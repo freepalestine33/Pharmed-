@@ -1,7 +1,7 @@
 /* Pharmed hors ligne : l'application est gardée sur l'appareil et mise à jour en arrière-plan */
 const CACHE="pharmed-1";
 const D3="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js";
-const FILES=["./","data.json","ddi.json","effets.js","visuals.js","classes.js","ddi.js","sync.js","auth.js","pwa.js","manifest.webmanifest","icon-192.png","icon-512.png",D3];
+const FILES=["./","data.json","ddi.json","effets.js","visuals.js","classes.js","ddi.js","sync.js","auth.js","pwa.js","admin.js","manifest.webmanifest","icon-192.png","icon-512.png",D3];
 const url=f=>new URL(f,self.registration.scope).href;
 
 /* tout est téléchargé avant d'écrire : jamais un mélange d'anciens et de nouveaux fichiers */

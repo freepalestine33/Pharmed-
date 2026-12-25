@@ -1,6 +1,7 @@
 /* Connexion, inscription, profil et compte */
 (()=>{
 const WILAYAS=["Adrar","Chlef","Laghouat","Oum El Bouaghi","Batna","Béjaïa","Biskra","Béchar","Blida","Bouira","Tamanrasset","Tébessa","Tlemcen","Tiaret","Tizi Ouzou","Alger","Djelfa","Jijel","Sétif","Saïda","Skikda","Sidi Bel Abbès","Annaba","Guelma","Constantine","Médéa","Mostaganem","M'Sila","Mascara","Ouargla","Oran","El Bayadh","Illizi","Bordj Bou Arreridj","Boumerdès","El Tarf","Tindouf","Tissemsilt","El Oued","Khenchela","Souk Ahras","Tipaza","Mila","Aïn Defla","Naâma","Aïn Témouchent","Ghardaïa","Relizane","Timimoun","Bordj Badji Mokhtar","Ouled Djellal","Béni Abbès","In Salah","In Guezzam","Touggourt","Djanet","El M'Ghair","El Meniaa","Aflou","Barika","El Kantara","Bir El Ater","El Aricha","Ksar Chellala","Aïn Ouessara","Messaad","Ksar El Boukhari","Bou Saâda","El Abiodh Sidi Cheikh"];
+window.pharmedRef=()=>({WILAYAS,ROLES});
 const ROLES=[["etudiant","🎓","Étudiant en médecine"],["interne","🩺","Interne"],["resident","🏥","Résident"],["generaliste","👨‍⚕️","Médecin généraliste"],["specialiste","🔬","Médecin spécialiste"],["pharmacien","💊","Pharmacien"],["autre","✨","Autre"]];
 const FEATURES=[["🗺️","La carte des médicaments","Plus de 1 000 DCI du marché algérien, classées par système."],["🧬","Où ça agit","Un schéma et des tableaux comparatifs pour comprendre."],["📋","Listes et classes","Liste I, Liste II, stupéfiants, générations et types."],["⚠️","Interactions","Vérifiez une ordonnance et les associations à éviter."],["🧠","Mémoriser","Cartes, QCM et suivi de votre progression."],["🔄","Sur tous vos appareils","Votre progression vous suit avec votre compte."]];
 const css=`
@@ -76,7 +77,7 @@ function welcome(mode="signup"){const up=mode==="signup";
  const card=h("div",{class:"au-card"},h("div",{class:"au-tabs"},tab("signup","Créer un compte"),tab("login","Se connecter")),h("h2",{},up?"Bienvenue":"Bon retour"),
   form([up&&field("Nom",{name:"name",autocomplete:"name",required:true,maxlength:60}),field("E-mail",{name:"email",type:"email",autocomplete:"email",required:true}),field("Mot de passe",{name:"password",type:"password",autocomplete:up?"new-password":"current-password",required:true,minlength:8})].filter(Boolean),
    up?"Créer mon compte":"Se connecter",async d=>{const{user:u}=await api(mode==="signup"?"signup":"login",d);keep("pharmed-out",null);enter(u)}),
-  h("p",{},up?"Au moins 8 caractères. Votre e-mail, votre profil et votre wilaya sont enregistrés avec votre compte. Les trois premiers du classement sont affichés (prénom et initiale), vous pouvez y apparaître en anonyme depuis les réglages.":"Mot de passe oublié ? La réinitialisation par e-mail n'est pas encore disponible."));
+  h("p",{},up?"Au moins 8 caractères. Votre e-mail, votre profil, votre wilaya et vos visites sont enregistrés avec votre compte, pour le fonctionnement et les statistiques. Les trois premiers du classement sont affichés (prénom et initiale), vous pouvez y apparaître en anonyme depuis les réglages.":"Mot de passe oublié ? La réinitialisation par e-mail n'est pas encore disponible."));
  show([brand(),card],true)}
 
 function profileForm(label,after){let role=user.role||"";
@@ -126,6 +127,7 @@ function account(){const back=document.activeElement;
   group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil)),state,
   group("Classement",ranking(),row("Afficher comme",shown)),
   appGroup(group),
+  user.admin&&window.pharmedAdmin?group("Administration",h("button",{class:"st-row st-center",type:"button",onclick:()=>{close();window.pharmedAdmin()}},"📊 Tableau de bord")):null,
   group("",h("button",{class:"st-row st-center",type:"button",onclick:()=>window.pharmedShare?.()},"📤 Partager avec vos amis")),
   group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
   group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")),

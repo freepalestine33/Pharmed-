@@ -67,6 +67,13 @@ async function load(box_){const who=email,key="pharmed-rank";
 window.classement=()=>{if(!email)return null;const s=node("section","panel rank");s.setAttribute("aria-label","Classement");load(s);return s};
 window.classement.reset=()=>{at=0};
 
+/* présence, pour les statistiques : au démarrage, au retour, puis toutes les 2 minutes à l'écran */
+let pinged=0;
+const ping=()=>{if(!email||document.visibilityState!=="visible"||!navigator.onLine||Date.now()-pinged<110000)return;pinged=Date.now();
+ const w=Math.min(screen.width,screen.height),device=!matchMedia("(pointer:coarse)").matches?"ordinateur":w<600?"telephone":"tablette";
+ fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ping",device,installed:matchMedia("(display-mode: standalone)").matches||navigator.standalone===true})}).catch(()=>{})};
+setInterval(ping,30000);addEventListener("focus",ping);document.addEventListener("visibilitychange",ping);setTimeout(ping,4000);
+window.pharmedPing=()=>{pinged=0;ping()};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="hidden")back();else if(dirty)sync(true)});
 addEventListener("focus",back);addEventListener("online",()=>sync());addEventListener("pagehide",()=>{if(dirty)sync(true)});
 })();
