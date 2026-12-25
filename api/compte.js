@@ -23,6 +23,12 @@ function db() {
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT true`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS anon BOOLEAN NOT NULL DEFAULT false`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tag TEXT`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS admin BOOLEAN NOT NULL DEFAULT false`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS device TEXT`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS installed BOOLEAN NOT NULL DEFAULT false`;
+    await sql`CREATE TABLE IF NOT EXISTS visits (
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, hits INT NOT NULL DEFAULT 1, PRIMARY KEY (user_id, day))`;
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -35,7 +41,7 @@ async function checkPassword(p, stored) {
   const again = await hashPassword(p, stored.split(":")[0]);
   return timingSafeEqual(Buffer.from(again), Buffer.from(stored));
 }
-const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, anon: isAnon(u), tag: u.tag });
+const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, anon: isAnon(u), tag: u.tag, admin: u.admin === true });
 /* ranked = false : ancien réglage « masqué », traité comme anonyme */
 const isAnon = u => u.anon === true || u.ranked === false;
 const newTag = () => [...randomBytes(5)].map(x => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
@@ -117,7 +123,62 @@ const board = (month, userId) => sql`
   SELECT * FROM r WHERE place <= 3 OR id = ${userId} ORDER BY place`;
 const shortName = name => { const [first, ...rest] = name.trim().split(/\s+/); return rest.length ? `${first} ${rest.at(-1)[0].toUpperCase()}.` : first; };
 
+/* tableau de bord : le droit d'administrateur est lu dans la base, jamais dans ce que le navigateur envoie */
+async function adminOnly(req) {
+  const u = await currentUser(req);
+  if (u.admin !== true) throw new Refused(403, "Réservé à l'administrateur.");
+  return u;
+}
+const today = () => algiers().toISOString().slice(0, 10);
+const daysBefore = n => new Date(algiers().getTime() - n * 86400000).toISOString().slice(0, 10);
+
 const actions = {
+  /* présence : envoyé toutes les 2 minutes tant que l'application est à l'écran */
+  async ping(req, res, b) {
+    const u = await currentUser(req);
+    const device = ["telephone", "tablette", "ordinateur"].includes(b.device) ? b.device : null;
+    await sql`UPDATE users SET last_seen = now(), device = ${device}, installed = installed OR ${b.installed === true} WHERE id = ${u.id}`;
+    await sql`INSERT INTO visits (user_id, day) VALUES (${u.id}, ${today()}) ON CONFLICT (user_id, day) DO UPDATE SET hits = visits.hits + 1`;
+    return { ok: true };
+  },
+  async live(req) {
+    await adminOnly(req);
+    const online = await sql`SELECT name, role, wilaya, device, last_seen FROM users
+      WHERE last_seen > now() - interval '5 minutes' ORDER BY last_seen DESC LIMIT 100`;
+    const [c] = await sql`SELECT (SELECT count(*) FROM users)::int AS users,
+      (SELECT count(*) FROM users WHERE (created_at AT TIME ZONE 'UTC' + interval '1 hour')::date = ${today()}::date)::int AS new_today,
+      (SELECT count(*) FROM visits WHERE day = ${today()}::date)::int AS active_today,
+      (SELECT count(*) FROM users WHERE last_seen > now() - interval '5 minutes')::int AS online`;
+    return { ...c, list: online, at: new Date().toISOString() };
+  },
+  async stats(req) {
+    await adminOnly(req);
+    const since = daysBefore(29), year = monthOf(11) + "-01", month = monthOf(0) + "-01";
+    const daily = await sql`SELECT day::text, count(*)::int AS n, sum(hits)::int AS hits FROM visits WHERE day >= ${since}::date GROUP BY day`;
+    const monthly = await sql`SELECT to_char(day, 'YYYY-MM') AS month, count(DISTINCT user_id)::int AS n FROM visits WHERE day >= ${year}::date GROUP BY 1`;
+    const [active] = await sql`SELECT count(DISTINCT user_id) FILTER (WHERE day >= ${daysBefore(6)}::date)::int AS week,
+      count(DISTINCT user_id) FILTER (WHERE day >= ${month}::date)::int AS month FROM visits`;
+    const users = await sql`SELECT u.id, u.name, u.email, u.role, u.detail, u.wilaya, u.device, u.installed, u.last_seen,
+      (u.created_at AT TIME ZONE 'UTC' + interval '1 hour')::date::text AS joined,
+      (SELECT count(*) FROM visits v WHERE v.user_id = u.id)::int AS days,
+      EXISTS (SELECT 1 FROM visits v WHERE v.user_id = u.id AND v.day >= (u.created_at AT TIME ZONE 'UTC' + interval '1 hour')::date + 7) AS back
+      FROM users u ORDER BY u.last_seen DESC NULLS LAST, u.created_at DESC`;
+    const progress = await sql`SELECT user_id, data FROM progress`;
+    /* réponses justes par jour, et médicaments les plus travaillés */
+    const answers = {}, mine = {}, drugs = {};
+    for (const p of progress) {
+      const d = clean(p.data);
+      for (const [day, o] of Object.entries(d.a)) {
+        const n = Object.values(o).reduce((s, x) => s + x, 0);
+        if (day >= since) answers[day] = (answers[day] || 0) + n;
+        mine[p.user_id] = (mine[p.user_id] || 0) + n;
+      }
+      for (const [key, v] of Object.entries(d.m)) if (v[0] > 0) { const name = key.split("|")[0]; drugs[name] = (drugs[name] || 0) + 1; }
+    }
+    return { today: today(), daily, monthly, active, answers,
+      top: Object.entries(drugs).sort((a, b) => b[1] - a[1]).slice(0, 10),
+      users: users.map(({ id, ...u }) => ({ ...u, answers: mine[id] || 0 })) };
+  },
   async ranking(req) {
     const u = await currentUser(req), month = monthOf(0), before = monthOf(1);
     const rows = await board(month, u.id), past = await board(before, 0);
