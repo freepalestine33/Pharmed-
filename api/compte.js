@@ -147,10 +147,11 @@ const currentNotice = async () => {
 
 /* Connexion Google : le jeton est vérifié ici (signature, destinataire, expiration), jamais cru sur parole */
 let googleKeys = [];
+/* identifiant public de l'application chez Google ; la variable Vercel, si elle existe, le remplace */
+const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || "91517629908-e9mt6nc9732lmouirmd67ca6c5jb5r82.apps.googleusercontent.com";
 async function googleIdentity(token) {
   const bad = () => new Refused(401, "Connexion Google refusée. Réessayez.");
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId) throw new Refused(400, "La connexion Google n'est pas activée.");
+  const clientId = GOOGLE_ID;
   const parts = typeof token === "string" && token.length < 4096 ? token.split(".") : [];
   if (parts.length !== 3) throw bad();
   const read = p => { try { return JSON.parse(Buffer.from(p, "base64url").toString()) || {}; } catch { return {}; } };
@@ -165,7 +166,7 @@ async function googleIdentity(token) {
 }
 
 const actions = {
-  async config() { return { google: process.env.GOOGLE_CLIENT_ID || null }; },
+  async config() { return { google: GOOGLE_ID }; },
   async google(req, res, b) {
     const g = await googleIdentity(b.credential);
     const email = String(g.email).toLowerCase().slice(0, 254), name = text(g.name, 60) || email.split("@")[0].slice(0, 60);
