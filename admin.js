@@ -47,7 +47,11 @@ function csv(users){const safe=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s)
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 
 const KINDS={erreur:"Erreur de fiche",probleme:"Problème",suggestion:"Suggestion"};
-let root,timer,live,stats,liveBox,statBox,msgBox,msgs,seen=null,showDone=false,noteBox,noteText,noteState;
+let root,timer,live,stats,liveBox,statBox,msgBox,msgs,seen=null,showDone=false,noteBox,noteText,noteState,tgBox,tgState,tgError;
+function tgCard(){tgState=h("p",{class:"ad-empty"});tgError=h("p",{class:"ad-empty",role:"alert"});
+ const set=async on=>{tgError.textContent="Patientez…";try{await api("tgSetup",{on});tgError.textContent="";loadLive()}catch(e){tgError.textContent=e.message}};
+ return card("Canal Telegram obligatoire","",tgState,tgError,h("div",{class:"ad-acts"},h("button",{class:"ad-btn",type:"button",onclick:()=>set(true)},"Activer"),h("button",{class:"ad-btn",type:"button",onclick:()=>set(false)},"Désactiver")))}
+const tgNow=(t,users)=>{if(!t)return;tgState.textContent=(t.on&&t.token?`Activé avec @${t.bot}.`:t.token?"Désactivé.":"Désactivé. Le jeton du bot n'est pas encore dans Vercel.")+` ${fr(t.verified)} vérifiés sur ${fr(users)}.`}
 function noteCard(){noteText=h("textarea",{class:"ad-search",rows:3,maxlength:300,placeholder:"Ex. : Nouveau calculateur de dose disponible dans les réglages.","aria-label":"Texte de l'annonce"});noteState=h("p",{class:"ad-empty"});
  const send=async text=>{noteState.textContent="Envoi…";try{const r=await api("setNotice",{text});noteNow(r.notice);if(!text)noteText.value="";window.pharmedPing?.()}catch(e){noteState.textContent=e.message}};
  return card("Annonce à tous les utilisateurs","",noteText,noteState,h("div",{class:"ad-acts"},h("button",{class:"ad-btn",type:"button",onclick:()=>noteText.value.trim()&&send(noteText.value.trim())},"Publier"),h("button",{class:"ad-btn",type:"button",onclick:()=>send("")},"Retirer")))}
@@ -102,15 +106,15 @@ function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T
 
 const visible=()=>root&&!root.hidden;
 async function loadLive(){clearTimeout(timer);if(!visible())return;
- if(document.visibilityState==="visible")try{live=await api("live");drawLive();noteNow(live.notice);const mark=`${live.last_report}:${live.pending}`;if(mark!==seen){seen=mark;loadMessages()}}catch(e){drawLive(e.message)}
+ if(document.visibilityState==="visible")try{live=await api("live");drawLive();noteNow(live.notice);tgNow(live.tg,live.users);const mark=`${live.last_report}:${live.pending}`;if(mark!==seen){seen=mark;loadMessages()}}catch(e){drawLive(e.message)}
  if(visible()){clearTimeout(timer);timer=setTimeout(loadLive,300000)}}
 async function loadStats(){if(!stats)statBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},"Chargement…")));
  try{stats=await api("stats");drawStats()}catch(e){if(!stats)statBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},e.message)))}}
 const remember=on=>{try{on?sessionStorage.setItem("pharmed-admin","1"):sessionStorage.removeItem("pharmed-admin")}catch{}};
 const close=()=>{root.hidden=true;clearTimeout(timer);remember(false)};
 window.pharmedAdmin=()=>{
- if(!root){liveBox=h("div");msgBox=h("div");statBox=h("div");noteBox=noteCard();liveBox.style.display=msgBox.style.display=statBox.style.display="contents";
-  root=h("div",{id:"admin",role:"dialog","aria-label":"Tableau de bord"},h("div",{class:"ad-bar"},h("h2",{},"Tableau de bord"),h("button",{class:"ad-btn",type:"button",onclick:()=>{seen=null;loadStats();loadLive()}},"Actualiser"),h("button",{class:"ad-btn",type:"button",onclick:close},"Fermer")),h("div",{class:"ad-wrap"},liveBox,msgBox,noteBox,statBox));
+ if(!root){liveBox=h("div");msgBox=h("div");statBox=h("div");noteBox=noteCard();tgBox=tgCard();liveBox.style.display=msgBox.style.display=statBox.style.display="contents";
+  root=h("div",{id:"admin",role:"dialog","aria-label":"Tableau de bord"},h("div",{class:"ad-bar"},h("h2",{},"Tableau de bord"),h("button",{class:"ad-btn",type:"button",onclick:()=>{seen=null;loadStats();loadLive()}},"Actualiser"),h("button",{class:"ad-btn",type:"button",onclick:close},"Fermer")),h("div",{class:"ad-wrap"},liveBox,msgBox,noteBox,tgBox,statBox));
   document.body.append(root);document.addEventListener("keydown",e=>{if(e.key==="Escape"&&visible())close()})}
  remember(true);root.hidden=false;root.scrollTop=0;seen=null;drawMessages();window.pharmedPing?.();setTimeout(loadLive,400);loadStats()};
 /* rouvrir après un rechargement ; le serveur vérifie toujours le droit */

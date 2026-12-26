@@ -81,7 +81,8 @@ async function googleButton(host){
   if(!host.isConnected)return;const msg=h("p",{class:"au-msg",role:"alert"}),btn=h("div",{style:"display:flex;justify-content:center;min-height:44px"});
   host.replaceChildren(h("div",{class:"au-or"},"ou"),btn,msg);
   google.accounts.id.initialize({client_id:googleId,callback:async({credential})=>{msg.textContent="";try{const{user:u}=await api("google",{credential});keep("pharmed-out",null);enter(u)}catch(x){msg.textContent=x.message}}});
-  google.accounts.id.renderButton(btn,{type:"standard",theme:"outline",size:"large",shape:"pill",text:"continue_with",locale:"fr",width:Math.min(360,Math.max(220,host.clientWidth))})
+  const theme=document.documentElement.dataset.theme,dark=theme?theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  google.accounts.id.renderButton(btn,{type:"standard",theme:dark?"filled_black":"outline",size:"large",shape:"pill",text:"continue_with",logo_alignment:"center",locale:"fr",width:Math.min(400,Math.max(220,host.clientWidth))})
  }catch{}}
 const privacy=()=>h("a",{href:"privacy.html",target:"_blank",rel:"noopener",style:"color:var(--acc)"},"Politique de confidentialité");
 
@@ -128,7 +129,8 @@ window.pharmedReport=(context="")=>{
   context?h("p",{class:"rp-ctx"},"Fiche : "+context):null,kind,text,msg,send,h("p",{class:"rp-ctx"},"Ou sur notre canal Telegram : ",h("a",{href:TELEGRAM,target:"_blank",rel:"noopener noreferrer",style:"color:var(--acc)"},"@PharMedl")));
  const box=h("div",{id:"report",role:"dialog","aria-modal":"true","aria-label":"Nous écrire",onclick:e=>{if(e.target===box&&!text.value.trim())close()}},form);
  document.body.append(box);document.addEventListener("keydown",key,true);text.focus()};
-{const s=document.createElement("style");s.textContent=`.au-or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin-bottom:12px}.au-or::before,.au-or::after{content:"";flex:1;height:1px;background:var(--line)}.st-link{text-decoration:none;color:var(--acc)}#report{position:fixed;inset:0;z-index:1001;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:calc(24px + env(safe-area-inset-top)) 16px 24px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif}
+{const s=document.createElement("style");s.textContent=`/* sans ceci, le navigateur met un fond blanc derrière le bouton Google en mode sombre */
+.au-google iframe{color-scheme:light}.au-or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin-bottom:12px}.au-or::before,.au-or::after{content:"";flex:1;height:1px;background:var(--line)}.st-link{text-decoration:none;color:var(--acc)}#report{position:fixed;inset:0;z-index:1001;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:calc(24px + env(safe-area-inset-top)) 16px 24px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif}
 .rp-card{width:100%;max-width:440px;margin:auto 0;box-sizing:border-box;background:var(--card);color:var(--fg);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:12px}.rp-card h2{margin:0;font-size:20px}.rp-card p{margin:0}
 .rp-top{display:flex;justify-content:space-between;align-items:center}.rp-x{border:0;background:var(--soft);color:var(--fg);width:32px;height:32px;border-radius:50%;cursor:pointer}
 .rp-card select,.rp-card textarea{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:var(--soft);color:var(--fg);font:inherit;font-size:16px;padding:12px}.rp-card textarea{resize:vertical}
@@ -175,15 +177,33 @@ function account(){const back=document.activeElement;
   group("Aide",h("button",{class:"st-row st-center",type:"button",onclick:()=>{close();window.pharmedReport()}},"💬 Signaler un problème ou suggérer"),h("a",{class:"st-row st-center st-link",href:TELEGRAM,target:"_blank",rel:"noopener noreferrer"},"✈️ Nous contacter sur Telegram")),
   group("",h("button",{class:"st-row st-center",type:"button",onclick:()=>window.pharmedShare?.()},"📤 Partager avec vos amis"),h("a",{class:"st-row st-center st-link",href:"privacy.html",target:"_blank",rel:"noopener"},"Politique de confidentialité")),
   user.pwd===false?null:group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
-  group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")),
-  group("",more("Supprimer mon compte",[h("p",{},"Votre compte et votre progression enregistrée seront supprimés. Cette action est définitive."),user.pwd===false?field("Saisissez votre e-mail pour confirmer",{name:"email",type:"email",autocomplete:"off"}):field("Mot de passe",{name:"password",type:"password",autocomplete:"current-password"})],"Supprimer définitivement",async d=>{await api("remove",d);leave()},"st-danger")))));
+  group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")))));
  const sy=sheet.querySelector(".st-sync"),dot=()=>sy.classList.toggle("wait",!sy.textContent.startsWith("Progression"));new MutationObserver(dot).observe(sy,{childList:true});dot();
  sheet.hidden=false;document.addEventListener("keydown",esc);done.focus({preventScroll:true})}
 
-function enter(u){user=u;flag(true);if(u&&!u.role)return onboarding();keep("pharmed-user",u);lock(false);window.pharmedSync?.start(u);
+/* canal Telegram obligatoire : l'écran reste affiché tant que le serveur n'a pas vérifié l'abonnement.
+   Hors connexion, on laisse entrer (usage à l'hôpital). */
+let tgShown=false,tgLast=0;
+async function telegramGate(manual){
+ if(!user||user.admin)return;tgLast=Date.now();let s;
+ try{s=await api("tgStatus")}catch(x){const m=root.querySelector("#tg-msg");if(m&&manual)m.textContent=x.message;return}
+ if(!user)return;
+ if(!s.required){if(tgShown){tgShown=false;lock(false)}return}
+ const link=(href,text,cls)=>h("a",{class:cls,href,target:"_blank",rel:"noopener noreferrer"},text);
+ if(tgShown){const m=root.querySelector("#tg-msg");if(m&&manual)m.textContent=s.started?"Vous n'êtes pas encore abonné au canal.":"Touchez d'abord « Vérifier avec Telegram », puis « Démarrer » dans le bot.";return}
+ tgShown=true;
+ show(h("div",{class:"au-card tg-card"},h("h2",{},"Rejoignez la communauté Pharmed"),h("p",{},"Une dernière étape : abonnez-vous à notre canal Telegram pour utiliser l'application."),
+  link(s.channel,"1. Rejoindre le canal","au-go"),link(s.bot,"2. Vérifier avec Telegram","au-go tg-alt"),h("p",{},"Dans le bot, touchez « Démarrer », puis revenez ici."),
+  h("button",{type:"button",class:"au-go tg-alt",onclick:()=>telegramGate(true)},"J'ai rejoint"),h("p",{id:"tg-msg",class:"au-msg",role:"alert"}),
+  h("p",{},"Un problème ? ",link(TELEGRAM,"Écrivez-nous","tg-link")," · ",link("privacy.html","Confidentialité","tg-link")),
+  h("button",{type:"button",class:"tg-out",onclick:async()=>{try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")))}
+document.addEventListener("visibilitychange",()=>{if(tgShown&&document.visibilityState==="visible"&&Date.now()-tgLast>3000)telegramGate()});
+{const s=document.createElement("style");s.textContent=`.tg-card{text-align:center}.tg-card a.au-go{display:flex;align-items:center;justify-content:center;min-height:50px;text-decoration:none;box-sizing:border-box}.tg-card .au-go.tg-alt{background:var(--soft);color:var(--acc)}.tg-link{color:var(--acc)}.tg-out{border:0;background:none;color:var(--mut);font:inherit;cursor:pointer;padding:6px}`;document.head.append(s)}
+
+function enter(u){user=u;flag(true);if(u&&!u.role)return onboarding();keep("pharmed-user",u);if(!tgShown)lock(false);window.pharmedSync?.start(u);telegramGate();
  let b=document.getElementById("au-me");if(!b){b=h("button",{id:"au-me",type:"button","aria-label":"Mon compte",onclick:account});document.querySelector("header .icon")?.after(b)}
  b.textContent=avatar()}
-function leave(){document.getElementById("notice")?.remove();try{sessionStorage.removeItem("pharmed-admin");sessionStorage.removeItem("pharmed-place")}catch{}document.getElementById("admin")?.setAttribute("hidden","");window.pharmedSync?.stop();flag(false);keep("pharmed-user",null);user=null;sheet.hidden=true;document.getElementById("au-me")?.remove();welcome("login")}
+function leave(){tgShown=false;document.getElementById("notice")?.remove();try{sessionStorage.removeItem("pharmed-admin");sessionStorage.removeItem("pharmed-place")}catch{}document.getElementById("admin")?.setAttribute("hidden","");window.pharmedSync?.stop();flag(false);keep("pharmed-user",null);user=null;sheet.hidden=true;document.getElementById("au-me")?.remove();welcome("login")}
 
 const boot=()=>api("me").then(r=>enter(r.user)).catch(e=>{if(e.offline&&flag())return lock(false);welcome(flag()?"login":"signup");if(e.status!==401){const m=root.querySelector(".au-msg");if(m)m.textContent=e.message}});
 const known=flag()&&keep("pharmed-user");

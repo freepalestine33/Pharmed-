@@ -86,3 +86,16 @@ window.classSection=m=>{const out=base(m),mine=T.find(x=>x[0]===subClass(m));if(
  out.push(h("details",{class:"cmp"},h("summary",{},"Tableau : les types d'insuline"),h("div",{class:"cmp-scroll"},h("table",{},h("tr",{},...["Type","Délai","Pic","Durée"].map(t=>h("th",{},t))),...T.map(r=>h("tr",r===mine?{class:"on"}:{},h("td",{},r[0].replace("Insuline ",""),h("small",{style:"display:block;color:var(--mut)"},r[4])),...r.slice(1,4).map(v=>h("td",{},v))))))));
  return out};
 })();
+
+/* indications ajoutées fiche par fiche, avec leur source */
+(()=>{
+const IND={"Lactulose":{items:["Constipation.",
+  "Encéphalopathie hépatique : traitement de l'épisode, en première intention (objectif : 2 à 3 selles molles par jour).",
+  "Prophylaxie secondaire : recommandée après un premier épisode.",
+  "Prophylaxie primaire : pas en routine, seulement chez le cirrhotique à haut risque connu d'encéphalopathie."],
+ src:["Recommandations AASLD/EASL 2014","https://www.aasld.org/sites/default/files/2022-07/Hepatic%20Encephalopathy%20in%20Chronic%20Liver%20Disease%202014.pdf"]}};
+window.indications=m=>{const x=IND[m.name];if(!x)return null;
+ const e=(t,a={},...k)=>{const n=document.createElement(t);for(const[p,v]of Object.entries(a))n.setAttribute(p,v);n.append(...k);return n};
+ return e("section",{},e("h3",{},"Indications"),e("ul",{},...x.items.map(i=>e("li",{},i))),
+  e("p",{class:"muted"},"Source : ",e("a",{href:x.src[1],target:"_blank",rel:"noopener noreferrer"},x.src[0]),"."))};
+})();

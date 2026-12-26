@@ -332,6 +332,7 @@ function select(m,fromMap=false){const zoomed=!$("#v-map").hidden&&T.k>1.4,cl=do
   el("div",{class:"sheet"},el("span",{class:"crumb"},el("span",{},el("b",{},m.name),el("small",{},m.G.name+" · "+m.S.name))),el("button",{on:e=>{e.target.textContent=f.classList.toggle("tall")?"Réduire":"Agrandir"}},"Agrandir"),el("button",{class:"panel-hide","aria-label":"Masquer la fiche","title":"Balayer vers le bas pour masquer",on:hideFiche},"↓"),el("button",{"aria-label":"Terminer la sélection",title:"Terminer ce médicament et retirer ses liens",on:close},"✕")),
   el("h2",{},m.name),
   ...classSection(m),
+  window.indications?.(m),
   badges(m),window.dose?.section(m),...m.flags.map(f=>el("p",{},el("b",{},(f[1]==="ci"?"⛔ ":"⚠ ")+f[0]+" : "),f[2])),
   priorityBrands(m).length?el("p",{class:"priority-legend"},"★ Marques à retenir en priorité en Algérie."):null,
   ...visualSection(m,S),
