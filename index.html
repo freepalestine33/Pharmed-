@@ -207,6 +207,7 @@ body:has(#v-map:not([hidden])):has(#fiche.tall:not([hidden])):not(.fiche-hidden)
 <script src="visuals.js"></script>
 <script src="classes.js"></script>
 <script src="ddi.js"></script>
+<script src="dose.js"></script>
 <script>
 try{const t=localStorage.getItem("pharmed-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 const $=s=>document.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n==="on"?e.addEventListener("click",v):e.setAttribute(n,v);e.append(...k.filter(x=>x!=null));return e};
@@ -331,7 +332,7 @@ function select(m,fromMap=false){const zoomed=!$("#v-map").hidden&&T.k>1.4,cl=do
   el("div",{class:"sheet"},el("span",{class:"crumb"},el("span",{},el("b",{},m.name),el("small",{},m.G.name+" · "+m.S.name))),el("button",{on:e=>{e.target.textContent=f.classList.toggle("tall")?"Réduire":"Agrandir"}},"Agrandir"),el("button",{class:"panel-hide","aria-label":"Masquer la fiche","title":"Balayer vers le bas pour masquer",on:hideFiche},"↓"),el("button",{"aria-label":"Terminer la sélection",title:"Terminer ce médicament et retirer ses liens",on:close},"✕")),
   el("h2",{},m.name),
   ...classSection(m),
-  badges(m),...m.flags.map(f=>el("p",{},el("b",{},(f[1]==="ci"?"⛔ ":"⚠ ")+f[0]+" : "),f[2])),
+  badges(m),window.dose?.section(m),...m.flags.map(f=>el("p",{},el("b",{},(f[1]==="ci"?"⛔ ":"⚠ ")+f[0]+" : "),f[2])),
   priorityBrands(m).length?el("p",{class:"priority-legend"},"★ Marques à retenir en priorité en Algérie."):null,
   ...visualSection(m,S),
   ...decorateEffets(effetsSection(m)),
@@ -403,7 +404,7 @@ function personalSummary(earned,total){const todayCount=box.activity?.[dayKey(ne
   el("div",{class:"hero"},ring(Math.min(100,percent(todayCount,goal)),String(todayCount),`sur ${goal}`),
    el("div",{},el("b",{class:"big"},st?`🔥 ${st} jour${st>1?"s":""}`:"Commencez aujourd'hui"),el("p",{class:"muted"},todayCount>=goal?"Objectif du jour atteint.":`Encore ${goal-todayCount} bonne${goal-todayCount>1?"s":""} réponse${goal-todayCount>1?"s":""} pour l'objectif.`),el("p",{class:"muted"},`${earned} / ${total} DCI acquises`))),
   el("div",{class:"week"},...days))}
-function home(){const g=el("select",{"aria-label":"Système",id:"sg"},...G.map(x=>el("option",{value:x.i},x.name))),s=el("select",{"aria-label":"Sous-classe",id:"ss"},el("option",{value:-1},"Toutes les sous-classes"),...S.filter(x=>x.G.i===gi).map(x=>el("option",{value:x.i},`${x.name} (${x.m.length})`)));
+function home(){cur=null;const g=el("select",{"aria-label":"Système",id:"sg"},...G.map(x=>el("option",{value:x.i},x.name))),s=el("select",{"aria-label":"Sous-classe",id:"ss"},el("option",{value:-1},"Toutes les sous-classes"),...S.filter(x=>x.G.i===gi).map(x=>el("option",{value:x.i},`${x.name} (${x.m.length})`)));
  g.value=gi;s.value=si;g.onchange=()=>{gi=+g.value;si=-1;home()};s.onchange=()=>{si=+s.value;home()};
  const l=pool(),lv=[0,1,2,3].map(k=>l.filter(m=>Math.min(3,box[m.id]||0)===k).length),names=["À découvrir","En cours","Presque","Acquis"];
  const mode=(t,d,icon,on)=>el("button",{class:"mode",on},el("span",{"aria-hidden":"true"},icon),el("b",{},t),el("small",{},d));
@@ -413,14 +414,14 @@ function home(){const g=el("select",{"aria-label":"Système",id:"sg"},...G.map(x
    el("div",{class:"legend-lv"},...lv.map((n,i)=>el("span",{},el("i",{class:"lv"+i}),`${names[i]} ${n}`)))),
   el("div",{class:"modes"},mode("Cartes","Retourner et s'auto-évaluer","🗂️",()=>cards()),mode("QCM","Quatre choix, réponse immédiate","✅",()=>quiz()),mode("Interactions","Peut-on les associer ?","⚠️",()=>ddiQuiz())),
   el("p",{class:"muted center"},"Une DCI est acquise après 3 bonnes réponses d'affilée."))}
-let run=null;
+let run=null,cur=null,placed=false; // cur = série en cours
 const startRun=n=>run={res:Array(n).fill(null),streak:0,best:0,gained:[],missed:[]};
 const answer=(m,ok,i)=>{const before=box[m.id]||0;grade(m,ok);run.res[i]=!!ok;run.streak=ok?run.streak+1:0;run.best=Math.max(run.best,run.streak);if(!ok)run.missed.push(m);else if(before<3&&box[m.id]>=3)run.gained.push(m)};
 const segs=i=>el("div",{class:"segs",role:"progressbar","aria-valuemin":"0","aria-valuemax":String(run.res.length),"aria-valuenow":String(run.res.filter(x=>x!==null).length)},...run.res.map((r,j)=>el("i",{class:r===true?"ok":r===false?"ko":j===i?"cur":""})));
 const frame=(i,n,...k)=>{const top=el("div",{class:"run-top"},el("button",{class:"round","aria-label":"Quitter la série",on:home},"✕"),el("span",{},`Question ${i+1} sur ${n}`),el("span",{class:"streak"+(run.streak>1?" hot":"")},run.streak>1?`🔥 ${run.streak}`:`✓ ${run.res.filter(x=>x).length}`));
  T$.replaceChildren(top,segs(i),el("div",{class:"slide"},...k));$("#v-train").scrollTop=0};
 const refresh=i=>{const old=T$.querySelector(".segs"),st=T$.querySelector(".streak");old.replaceWith(segs(i));st.className="streak"+(run.streak>1?" hot":"");st.textContent=run.streak>1?`🔥 ${run.streak}`:`✓ ${run.res.filter(x=>x).length}`};
-const end=(ok,n,again)=>{const p=percent(ok,n),msg=p===100?"Sans faute !":p>=70?"Très bien !":p>=40?"Ça progresse.":"On recommence, ça va rentrer.";
+const end=(ok,n,again)=>{cur=null;const p=percent(ok,n),msg=p===100?"Sans faute !":p>=70?"Très bien !":p>=40?"Ça progresse.":"On recommence, ça va rentrer.";
  T$.replaceChildren(el("div",{class:"slide result"},ring(p,`${ok}/${n}`,"réussites"),el("h2",{},msg),
   el("div",{class:"tiles"},...[[run.best,"meilleure série"],[run.gained.length,"nouvelles DCI acquises"],[run.missed.length,"à revoir"]].map(([v,t])=>el("div",{},el("b",{},String(v)),el("small",{},t)))),
   run.missed.length?el("section",{class:"panel"},el("h3",{},"À revoir"),...run.missed.map(m=>el("button",{class:"miss",on:()=>select(m)},el("span",{},m.name,el("small",{},m.S.name)),el("span",{},"›")))):null,
@@ -430,7 +431,7 @@ const brandsOf=m=>{
  const priority=priorityBrands(m).filter(b=>all.includes(b));
  return [...new Set([...priority,...all])];
 };
-function cards(target=null){const l=target?[target]:queue();let i=0,ok=0;startRun(l.length);(function next(){if(i>=l.length)return end(ok,l.length,()=>cards(target));const m=l[i];
+function cards(target=null,from=null){const l=from?from.list:target?[target]:queue();let i=from?from.i:0;startRun(l.length);if(from)run=from.run;let ok=run.res.filter(Boolean).length;cur={mode:"cards",ids:l.map(m=>m.id),i};(function next(){if(i>=l.length)return end(ok,l.length,()=>cards(target));cur.i=i;const m=l[i];
  const lists=listesOf(m).map(x=>({1:"Liste I",2:"Liste II",S:"Stupéfiant",0:""})[x[0]]).filter(Boolean);
  const back=el("div",{class:"face back"},el("h2",{},m.name),el("div",{class:"tags"},...[m.S.name,subClass(m),...lists].filter(Boolean).map(t=>el("span",{},t))),badges(m),el("ol",{class:"chain"},...m.S.chain.map(t=>el("li",{},t))),window.cortico?.(m)?el("p",{},el("b",{},corticoText(m))):null,...m.forms.map(([k,bs])=>el("p",{},el("b",{},k+" : "),bs.slice(0,6).map(b=>priorityBrands(m).includes(b[0])?"★ "+b[0]:b[0]).join(", ")+(bs.length>6?` et ${bs.length-6} autres`:""))),m.w?el("p",{class:"warn"},m.w):null);
  const card=el("div",{class:"card",style:`--c:${m.G.c}`},el("div",{class:"face front"},el("span",{class:"tag"},m.G.name),el("h2",{},m.name),el("p",{class:"muted"},"Classe, mécanisme, formes et génériques ?"),dots(m)));
@@ -462,15 +463,15 @@ function classQuestions(m){const out=[],system=drugs.filter(x=>x.G===m.G),type=s
   if(subs.length>=3)out.push({kind:"Quelle est la sous-classe ?",subject:m.name,a:m.S.name,others:pick3(m.S.name,subs,[])})}
  if(!out.length)out.push({kind:"Quelle est la sous-classe ?",subject:m.name,a:m.S.name,others:pick3(m.S.name,system.map(x=>x.S.name),S.map(x=>x.name).filter(x=>x!=="Autres"))});
  return out}
-function quiz(){const l=queue();let i=0,ok=0;startRun(l.length);(function next(){if(i>=l.length)return end(ok,l.length,quiz);const m=l[i],br=brandsOf(m);let kind,subject,a,others;
- const hard=corticoQuestions(m);if(br.length&&Math.random()<(hard.length?.2:.45)){const priority=priorityBrands(m).filter(x=>br.includes(x));const b=priority.length&&Math.random()<.8?shuf(priority)[0]:shuf(br)[0];kind="Quelle est la DCI ?";subject=priority.includes(b)?"★ "+b:b;a=m.name;const bad=x=>x===m||x.forms.some(f=>f[1].some(y=>y[0]===b));others=shuf(drugs.filter(x=>x.G===m.G&&!bad(x)));if(others.length<3)others=shuf(drugs.filter(x=>!bad(x)));others=others.map(x=>x.name)}
+function quiz(from=null){const l=from?.list||queue();let i=from?.i||0;startRun(l.length);if(from?.run)run=from.run;let ok=run.res.filter(Boolean).length;cur={mode:"qcm",ids:l.map(m=>m.id),i};let keptQ=from?.q&&run.res[from.i]===null?from.q:null;(function next(){if(i>=l.length)return end(ok,l.length,()=>quiz());cur.i=i;const m=l[i],br=brandsOf(m);let kind,subject,a,others;
+ const hard=corticoQuestions(m);if(keptQ)({kind,subject,a}=keptQ);else if(br.length&&Math.random()<(hard.length?.2:.45)){const priority=priorityBrands(m).filter(x=>br.includes(x));const b=priority.length&&Math.random()<.8?shuf(priority)[0]:shuf(br)[0];kind="Quelle est la DCI ?";subject=priority.includes(b)?"★ "+b:b;a=m.name;const bad=x=>x===m||x.forms.some(f=>f[1].some(y=>y[0]===b));others=shuf(drugs.filter(x=>x.G===m.G&&!bad(x)));if(others.length<3)others=shuf(drugs.filter(x=>!bad(x)));others=others.map(x=>x.name)}
  else({kind,subject,a,others}=shuf(hard.length?hard:classQuestions(m))[0]);
- const opts=shuf([a,...[...new Set(others)].filter(x=>x!==a).slice(0,3)]),fb=el("div",{class:"feedback","aria-live":"polite"});let done=false;
+ const opts=keptQ?keptQ.opts:shuf([a,...[...new Set(others)].filter(x=>x!==a).slice(0,3)]);keptQ=null;cur.q={kind,subject,a,opts};const fb=el("div",{class:"feedback","aria-live":"polite"});let done=false;
  const bs=opts.map((o,k)=>el("button",{class:"opt",on:()=>{if(done)return;done=true;const good=o===a;answer(m,good,i);ok+=good;refresh(i);bs.forEach((b,j)=>{b.disabled=true;if(opts[j]===a){b.classList.add("good");b.firstChild.textContent="✓"}else if(j===k){b.classList.add("bad");b.firstChild.textContent="✕"}else b.classList.add("dim")});
   fb.append(el("div",{class:"verdict "+(good?"ok":"ko")},el("b",{},good?(run.streak>2?`Bravo, ${run.streak} d'affilée !`:"Correct"):"Pas tout à fait"),el("span",{},good?"Maîtrise ":"Réponse : "+a+" · maîtrise ",dots(m)),window.cortico?.(m)?el("span",{},corticoText(m)):null),el("div",{class:"actions"},el("button",{class:"btn wide",on:()=>select(m)},"Voir sur la carte"),el("button",{class:"btn primary wide",on:()=>{i++;next()}},i===l.length-1?"Voir le résultat":"Suivant")));fb.scrollIntoView({block:"nearest",behavior:"smooth"})}},el("span",{class:"key"},"ABCD"[k]),el("span",{},o)));
  frame(i,l.length,el("div",{class:"question"},el("small",{},kind),el("h2",{},subject),dots(m)),...bs,fb)})()}
-function ddiQuiz(){if(!window.ddi)return;const wait=el("p",{class:"muted center"},"Préparation des questions…");T$.append(wait);
- window.ddi.questions(pool()).then(l=>{if(!wait.isConnected)return;if(!l.length){wait.textContent="Pas assez d'interactions dans ce groupe. Choisissez un autre système.";return}let i=0,ok=0;startRun(l.length);(function next(){if(i>=l.length)return end(ok,l.length,ddiQuiz);const q=l[i],LV=window.ddi.LV,fb=el("div",{class:"feedback","aria-live":"polite"});let done=false;
+function ddiQuiz(from=null){if(!window.ddi)return;const wait=el("p",{class:"muted center"},"Préparation des questions…");T$.append(wait);
+ (from?Promise.resolve(from.list):window.ddi.questions(pool())).then(l=>{if(!wait.isConnected)return;if(!l.length){wait.textContent="Pas assez d'interactions dans ce groupe. Choisissez un autre système.";return}let i=from?.i||0;startRun(l.length);if(from)run=from.run;let ok=run.res.filter(Boolean).length;cur={mode:"ddi",qs:l.map(q=>({a:q.a.id,b:q.b.id,level:q.level,mech:q.mech,cond:q.cond})),i};(function next(){if(i>=l.length)return end(ok,l.length,()=>ddiQuiz());cur.i=i;const q=l[i],LV=window.ddi.LV,fb=el("div",{class:"feedback","aria-live":"polite"});let done=false;
   const bs=[1,2,3,4].map((lev,k)=>el("button",{class:"opt",on:()=>{if(done)return;done=true;const good=lev===q.level;run.res[i]=good;run.streak=good?run.streak+1:0;run.best=Math.max(run.best,run.streak);if(good){ok++;const d=dayKey(new Date());box.activity=box.activity||{};box.activity[d]=(box.activity[d]||0)+1;save()}else if(!run.missed.includes(q.a))run.missed.push(q.a);refresh(i);
    bs.forEach((b,j)=>{b.disabled=true;if(j+1===q.level){b.classList.add("good");b.firstChild.textContent="✓"}else if(j===k){b.classList.add("bad");b.firstChild.textContent="✕"}else b.classList.add("dim")});
    fb.append(el("div",{class:"verdict "+(good?"ok":"ko")},el("b",{},good?"Correct":LV[q.level][0]),el("span",{},q.mech),q.cond?el("span",{},q.cond):null),el("div",{class:"actions"},el("button",{class:"btn wide",on:()=>select(q.a)},"Voir sur la carte"),el("button",{class:"btn primary wide",on:()=>{i++;next()}},i===l.length-1?"Voir le résultat":"Suivant")));fb.scrollIntoView({block:"nearest",behavior:"smooth"})}},el("span",{class:"key"},"ABCD"[k]),el("span",{},LV[lev][0])));
@@ -480,6 +481,31 @@ document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{show(b.dataset.v
 $("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dark?"light":"dark";try{localStorage.setItem("pharmed-theme",r.dataset.theme)}catch(e){}};
 home();
 T$.append(el("p",{class:"muted",style:"font-size:12px"},"Outil de révision, pas de prescription. Produits, marques et dosages : nomenclature nationale, version juin 2026 (MIPH). Classement en sous-classes, mécanismes et précautions ajoutés pour la révision, à vérifier avec vos cours."));
+/* ---------- reprendre au même endroit après un rechargement de la page (par onglet) ---------- */
+const byId=id=>drugs.find(m=>m.id===id);
+const packRun=()=>cur&&T$.querySelector(".run-top")?{mode:cur.mode,ids:cur.ids,qs:cur.qs,q:cur.q,i:cur.i,run:{...run,gained:run.gained.map(m=>m.id),missed:run.missed.map(m=>m.id)}}:null;
+function savePlace(){if(!placed)return;try{const cl=document.body.classList,f=$("#fiche");
+ sessionStorage.setItem("pharmed-place",JSON.stringify({v:document.querySelector('[data-v][aria-pressed="true"]')?.dataset.v||"map",
+  sel:sel?.id||null,cx:(W/2-T.x)/(T.k*s0),cy:(H/2-T.y)/(T.k*s0),k:T.k*s0,immersive,cls:["header-hidden","fiche-hidden"].filter(x=>cl.contains(x)),tall:f.classList.contains("tall"),
+  scroll:Object.fromEntries(["#fiche","#v-train","#v-todo","#v-ddi"].map(q=>[q,$(q).scrollTop])),todo:[todoGi,todoSi],train:[gi,si],rx:window.ddi?.ids?.()||[],series:packRun()}))}catch(e){}}
+addEventListener("pagehide",savePlace);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")savePlace()});
+function resumeSeries(s){const run0={...s.run,gained:s.run.gained.map(byId).filter(Boolean),missed:s.run.missed.map(byId).filter(Boolean)},i=s.i+(s.run.res[s.i]!==null?1:0); // question déjà répondue : on passe à la suivante
+ const list=s.mode==="ddi"?s.qs.map(q=>({...q,a:byId(q.a),b:byId(q.b)})):s.ids.map(byId);
+ if(list.some(x=>!x||s.mode==="ddi"&&(!x.a||!x.b)))return;
+ const from={list,i,run:run0,q:i===s.i?s.q:null};if(s.mode==="cards")cards(null,from);else if(s.mode==="qcm")quiz(from);else ddiQuiz(from)}
+function restorePlace(){let p=null;try{p=JSON.parse(sessionStorage.getItem("pharmed-place"))}catch(e){}
+ placed=true;if(!p)return;
+ try{if(G[p.train[0]]){gi=p.train[0];si=S[p.train[1]]?p.train[1]:-1}
+  todoGi=G[p.todo[0]]?p.todo[0]:null;todoSi=todoGi!==null&&S[p.todo[1]]?p.todo[1]:null;
+  p.rx.map(byId).filter(Boolean).forEach(m=>window.ddi?.add(m));
+  const m=p.sel&&byId(p.sel);if(m){select(m);$("#fiche").classList.toggle("tall",p.tall)}
+  const cl=document.body.classList;immersive=p.immersive;for(const x of["header-hidden","fiche-hidden"])cl.toggle(x,p.cls.includes(x));
+  const place=()=>{const k=Math.max(.8,Math.min(MAX,p.k/s0));c.interrupt().call(zoom.transform,d3.zoomIdentity.translate(W/2-k*s0*p.cx,H/2-k*s0*p.cy).scale(k));redraw()};
+  place();
+  setTimeout(()=>{place();if(p.v!=="map"){show(p.v);if(p.v==="todo")todoHome();if(p.v==="ddi")window.ddi?.open();if(p.v==="train")home()}else if(p.series){home()}
+   if(p.series)resumeSeries(p.series);
+   setTimeout(()=>{for(const[q,y]of Object.entries(p.scroll))$(q).scrollTop=y},500)},120)
+ }catch(e){}}
 /* ---------- taille ---------- */
 let first=true;new ResizeObserver(()=>{const b=cv.getBoundingClientRect();if(!b.width)return;
  // Keep the map point under the viewport center fixed when the sheet/header
@@ -490,7 +516,7 @@ let first=true;new ResizeObserver(()=>{const b=cv.getBoundingClientRect();if(!b.
  const hh=$("header").offsetHeight;s0=Math.min(W,H-50-hh)/2000;
  if(first){first=false;c.call(zoom.transform,d3.zoomIdentity.translate(W/2-1000*s0,(H+hh)/2+14-1000*s0))}
  else if(oldW&&oldH&&oldS){const wx=(oldW/2-oldT.x)/(oldT.k*oldS),wy=(oldH/2-oldT.y)/(oldT.k*oldS);const k=Math.max(.8,Math.min(MAX,oldT.k*oldS/s0)),next=d3.zoomIdentity.translate(W/2-k*s0*wx,H/2-k*s0*wy).scale(k);c.call(zoom.transform,next)}
- redraw()}).observe(cv);
+ redraw();if(!placed)requestAnimationFrame(()=>{if(!placed)restorePlace()})}).observe(cv);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",redraw);new MutationObserver(redraw).observe(document.documentElement,{attributes:true});
 document.fonts?.ready.then(redraw);
 }

@@ -23,7 +23,7 @@ css.textContent=`#admin{position:fixed;inset:0;z-index:900;background:var(--bg);
 .ad-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin:9px 0;font-size:14px}.ad-line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ad-line em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}.ad-line u{grid-column:1/-1;height:7px;border-radius:9px;background:var(--soft);text-decoration:none;overflow:hidden}.ad-line u i{display:block;height:100%;background:var(--acc);border-radius:9px}
 .ad-search{width:100%;box-sizing:border-box;border:0;border-radius:11px;background:var(--soft);color:var(--fg);font:inherit;font-size:16px;padding:10px 12px;margin-bottom:6px}
 .ad-user{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}.ad-user>div{min-width:0}.ad-user b{display:block;font-size:14.5px}.ad-user span{display:block;color:var(--mut);overflow-wrap:anywhere}.ad-user .r{text-align:right;flex:none}.ad-empty{color:var(--mut);font-size:14px;margin:4px 0}
-.ad-msg{border-top:1px solid var(--line);padding:12px 0}.ad-msg.done{opacity:.55}.ad-msg p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}.ad-msg small{display:block;color:var(--mut);overflow-wrap:anywhere}.ad-tags{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}.ad-tags b{color:var(--acc)}.ad-tags span{background:var(--soft);border-radius:99px;padding:2px 9px}.ad-acts{display:flex;gap:8px;margin-top:8px}.ad-acts a{text-decoration:none}`;
+.ad-msg{border-top:1px solid var(--line);padding:12px 0}.ad-msg.done{opacity:.55}.ad-msg p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}.ad-msg small{display:block;color:var(--mut);overflow-wrap:anywhere}.ad-tags{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}.ad-tags b{color:var(--acc)}.ad-tags span{background:var(--soft);border-radius:99px;padding:2px 9px}.ad-acts{display:flex;gap:8px;margin-top:8px}.ad-acts a{text-decoration:none}.ad-reset{font-size:12px;padding:5px 10px;margin-top:6px}textarea.ad-search{resize:vertical}`;
 document.head.append(css);
 
 const card=(title,cls,...kids)=>h("section",{class:"ad-card "+cls},title?h("h3",{},title):null,...kids);
@@ -47,7 +47,13 @@ function csv(users){const safe=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s)
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 
 const KINDS={erreur:"Erreur de fiche",probleme:"Problème",suggestion:"Suggestion"};
-let root,timer,live,stats,liveBox,statBox,msgBox,msgs,seen=null,showDone=false;
+let root,timer,live,stats,liveBox,statBox,msgBox,msgs,seen=null,showDone=false,noteBox,noteText,noteState;
+function noteCard(){noteText=h("textarea",{class:"ad-search",rows:3,maxlength:300,placeholder:"Ex. : Nouveau calculateur de dose disponible dans les réglages.","aria-label":"Texte de l'annonce"});noteState=h("p",{class:"ad-empty"});
+ const send=async text=>{noteState.textContent="Envoi…";try{const r=await api("setNotice",{text});noteNow(r.notice);if(!text)noteText.value="";window.pharmedPing?.()}catch(e){noteState.textContent=e.message}};
+ return card("Annonce à tous les utilisateurs","",noteText,noteState,h("div",{class:"ad-acts"},h("button",{class:"ad-btn",type:"button",onclick:()=>noteText.value.trim()&&send(noteText.value.trim())},"Publier"),h("button",{class:"ad-btn",type:"button",onclick:()=>send("")},"Retirer")))}
+const noteNow=n=>{noteState.textContent=n?`En ligne : « ${n.text} » (visible en quelques minutes).`:"Aucune annonce en ligne."};
+async function reset(u,button){if(!confirm(`Donner un mot de passe temporaire à ${u.name} (${u.email}) ?\n\nVérifiez d'abord que la demande vient bien de cette personne. Elle sera déconnectée de ses appareils.`))return;
+ button.disabled=true;try{const{password}=await api("resetPassword",{id:u.id});prompt(`Mot de passe temporaire de ${u.email}. Copiez-le maintenant, il ne sera plus affiché. La personne doit le changer dans Réglages.`,password)}catch(e){alert(e.message)}button.disabled=false}
 function drawMessages(err){if(!msgs){msgBox.replaceChildren(card("Messages des utilisateurs","",h("p",{class:"ad-empty"},err||"Chargement…")));return}
  const open=msgs.filter(r=>!r.done),list=showDone?msgs:open;
  const item=r=>h("div",{class:"ad-msg"+(r.done?" done":"")},h("div",{class:"ad-tags"},h("b",{},KINDS[r.kind]||r.kind),r.context?h("span",{},r.context):null),h("p",{},r.message),
@@ -73,7 +79,7 @@ function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T
  const todayRow=s.daily.find(d=>d.day===s.today);
  const q=h("input",{class:"ad-search",type:"search",placeholder:"Chercher un nom, un e-mail, une wilaya…"}),list=h("div");
  const people=()=>{const f=q.value.trim().toLowerCase(),m=U.filter(u=>!f||[u.name,u.email,roleName(u.role),wilayaName(u.wilaya),u.detail].join(" ").toLowerCase().includes(f));
-  list.replaceChildren(...m.slice(0,50).map(u=>h("div",{class:"ad-user"},h("div",{},h("b",{},u.name),h("span",{},u.email),h("span",{},`${roleName(u.role)}${u.detail?" ("+u.detail+")":""} · ${wilayaName(u.wilaya)}`)),h("div",{class:"r"},h("span",{},ago(u.last_seen)),h("span",{},`${fr(u.answers)} réponses justes`),h("span",{},`inscrit le ${new Date(u.joined+"T12:00:00").toLocaleDateString("fr-FR")}`)))),
+  list.replaceChildren(...m.slice(0,50).map(u=>h("div",{class:"ad-user"},h("div",{},h("b",{},u.name),h("span",{},u.email),h("span",{},`${roleName(u.role)}${u.detail?" ("+u.detail+")":""} · ${wilayaName(u.wilaya)}`)),h("div",{class:"r"},h("span",{},ago(u.last_seen)),h("span",{},`${fr(u.answers)} réponses justes`),h("span",{},`inscrit le ${new Date(u.joined+"T12:00:00").toLocaleDateString("fr-FR")}`),h("button",{class:"ad-btn ad-reset",type:"button",onclick:e=>reset(u,e.target)},"Mot de passe oublié")))),
    h("p",{class:"ad-empty"},m.length>50?`50 affichés sur ${fr(m.length)}. Cherchez, ou exportez la liste.`:`${fr(m.length)} utilisateur${m.length>1?"s":""}.`))};
  q.addEventListener("input",people);people();
  statBox.replaceChildren(
@@ -96,14 +102,17 @@ function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T
 
 const visible=()=>root&&!root.hidden;
 async function loadLive(){clearTimeout(timer);if(!visible())return;
- if(document.visibilityState==="visible")try{live=await api("live");drawLive();const mark=`${live.last_report}:${live.pending}`;if(mark!==seen){seen=mark;loadMessages()}}catch(e){drawLive(e.message)}
+ if(document.visibilityState==="visible")try{live=await api("live");drawLive();noteNow(live.notice);const mark=`${live.last_report}:${live.pending}`;if(mark!==seen){seen=mark;loadMessages()}}catch(e){drawLive(e.message)}
  if(visible()){clearTimeout(timer);timer=setTimeout(loadLive,300000)}}
 async function loadStats(){if(!stats)statBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},"Chargement…")));
  try{stats=await api("stats");drawStats()}catch(e){if(!stats)statBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},e.message)))}}
-const close=()=>{root.hidden=true;clearTimeout(timer)};
+const remember=on=>{try{on?sessionStorage.setItem("pharmed-admin","1"):sessionStorage.removeItem("pharmed-admin")}catch{}};
+const close=()=>{root.hidden=true;clearTimeout(timer);remember(false)};
 window.pharmedAdmin=()=>{
- if(!root){liveBox=h("div");msgBox=h("div");statBox=h("div");liveBox.style.display=msgBox.style.display=statBox.style.display="contents";
-  root=h("div",{id:"admin",role:"dialog","aria-label":"Tableau de bord"},h("div",{class:"ad-bar"},h("h2",{},"Tableau de bord"),h("button",{class:"ad-btn",type:"button",onclick:()=>{seen=null;loadStats();loadLive()}},"Actualiser"),h("button",{class:"ad-btn",type:"button",onclick:close},"Fermer")),h("div",{class:"ad-wrap"},liveBox,msgBox,statBox));
+ if(!root){liveBox=h("div");msgBox=h("div");statBox=h("div");noteBox=noteCard();liveBox.style.display=msgBox.style.display=statBox.style.display="contents";
+  root=h("div",{id:"admin",role:"dialog","aria-label":"Tableau de bord"},h("div",{class:"ad-bar"},h("h2",{},"Tableau de bord"),h("button",{class:"ad-btn",type:"button",onclick:()=>{seen=null;loadStats();loadLive()}},"Actualiser"),h("button",{class:"ad-btn",type:"button",onclick:close},"Fermer")),h("div",{class:"ad-wrap"},liveBox,msgBox,noteBox,statBox));
   document.body.append(root);document.addEventListener("keydown",e=>{if(e.key==="Escape"&&visible())close()})}
- root.hidden=false;root.scrollTop=0;seen=null;drawMessages();window.pharmedPing?.();setTimeout(loadLive,400);loadStats()};
+ remember(true);root.hidden=false;root.scrollTop=0;seen=null;drawMessages();window.pharmedPing?.();setTimeout(loadLive,400);loadStats()};
+/* rouvrir après un rechargement ; le serveur vérifie toujours le droit */
+try{if(sessionStorage.getItem("pharmed-admin")&&JSON.parse(localStorage.getItem("pharmed-user"))?.admin)window.pharmedAdmin()}catch{}
 })();

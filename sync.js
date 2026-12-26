@@ -71,7 +71,7 @@ window.classement.reset=()=>{at=0};
 let pinged=0;
 const ping=()=>{if(!email||document.visibilityState!=="visible"||!navigator.onLine||Date.now()-pinged<290000)return;pinged=Date.now();
  const w=Math.min(screen.width,screen.height),device=!matchMedia("(pointer:coarse)").matches?"ordinateur":w<600?"telephone":"tablette";
- fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ping",device,installed:matchMedia("(display-mode: standalone)").matches||navigator.standalone===true})}).catch(()=>{})};
+ fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ping",device,installed:matchMedia("(display-mode: standalone)").matches||navigator.standalone===true})}).then(r=>r.ok?r.json():null).then(j=>j&&window.pharmedNotice?.(j.notice)).catch(()=>{})};
 setInterval(ping,30000);addEventListener("focus",ping);document.addEventListener("visibilitychange",ping);setTimeout(ping,4000);
 window.pharmedPing=()=>{pinged=0;ping()};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="hidden")back();else if(dirty)sync(true)});

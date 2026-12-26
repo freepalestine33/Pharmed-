@@ -65,5 +65,5 @@ async function questions(pool,n=10){await load();const mono=x=>x.name.length<=34
    if(r.length&&r.every(x=>x.l.length===1&&x.l[0]===r[0].l[0]))cand.push({a,b,level:r[0].l[0],mech:r[0].mech,cond:r[0].cond});if(cand.length>5)break}
   if(cand.length){cand.sort((u,v)=>u.level-v.level);out.push(cand[Math.random()<.6?0:cand.length-1|0])}if(out.length>=n)break}
  return out}
-window.ddi={LV:LV,section,questions,clearMap,open:()=>rx.render(),add:m=>rx.add(m),between,load};
+window.ddi={ids:()=>rx.list.map(m=>m.id),LV:LV,section,questions,clearMap,open:()=>rx.render(),add:m=>rx.add(m),between,load};
 })();
