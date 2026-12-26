@@ -1,6 +1,6 @@
 // Comptes Pharmed : une seule fonction Vercel, base Neon (variable DATABASE_URL).
 import { neon } from "@neondatabase/serverless";
-import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual, createHash, createPublicKey, verify } from "node:crypto";
 import { promisify } from "node:util";
 
 const hashAsync = promisify(scrypt);
@@ -33,6 +33,8 @@ function db() {
       id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL,
       message TEXT NOT NULL, context TEXT NOT NULL DEFAULT '', done BOOLEAN NOT NULL DEFAULT false,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`CREATE TABLE IF NOT EXISTS notice (id SERIAL PRIMARY KEY, text TEXT NOT NULL)`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS google TEXT`;
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -42,10 +44,11 @@ async function hashPassword(p, salt = randomBytes(16).toString("hex")) {
   return salt + ":" + (await hashAsync(p, salt, 64)).toString("hex");
 }
 async function checkPassword(p, stored) {
+  if (!stored.includes(":")) return false; // compte Google, sans mot de passe
   const again = await hashPassword(p, stored.split(":")[0]);
   return timingSafeEqual(Buffer.from(again), Buffer.from(stored));
 }
-const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, anon: isAnon(u), tag: u.tag, admin: u.admin === true });
+const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, anon: isAnon(u), tag: u.tag, admin: u.admin === true, pwd: u.password !== "!" });
 /* ranked = false : ancien réglage « masqué », traité comme anonyme */
 const isAnon = u => u.anon === true || u.ranked === false;
 const newTag = () => [...randomBytes(5)].map(x => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
@@ -136,7 +139,72 @@ async function adminOnly(req) {
 const today = () => algiers().toISOString().slice(0, 10);
 const daysBefore = n => new Date(algiers().getTime() - n * 86400000).toISOString().slice(0, 10);
 
+/* annonce en cours : la dernière ligne ; un texte vide signifie aucune annonce */
+const currentNotice = async () => {
+  const [n] = await sql`SELECT id, text FROM notice ORDER BY id DESC LIMIT 1`;
+  return n && n.text ? n : null;
+};
+
+/* Connexion Google : le jeton est vérifié ici (signature, destinataire, expiration), jamais cru sur parole */
+let googleKeys = [];
+async function googleIdentity(token) {
+  const bad = () => new Refused(401, "Connexion Google refusée. Réessayez.");
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) throw new Refused(400, "La connexion Google n'est pas activée.");
+  const parts = typeof token === "string" && token.length < 4096 ? token.split(".") : [];
+  if (parts.length !== 3) throw bad();
+  const read = p => { try { return JSON.parse(Buffer.from(p, "base64url").toString()) || {}; } catch { return {}; } };
+  const head = read(parts[0]), claims = read(parts[1]);
+  if (head.alg !== "RS256") throw bad();
+  if (!googleKeys.some(k => k.kid === head.kid)) googleKeys = (await (await fetch("https://www.googleapis.com/oauth2/v3/certs")).json()).keys || [];
+  const jwk = googleKeys.find(k => k.kid === head.kid);
+  if (!jwk || !verify("RSA-SHA256", Buffer.from(parts[0] + "." + parts[1]), createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(parts[2], "base64url"))) throw bad();
+  if (!["accounts.google.com", "https://accounts.google.com"].includes(claims.iss) || claims.aud !== clientId
+    || !(claims.exp * 1000 > Date.now()) || claims.email_verified !== true || !claims.sub || !claims.email) throw bad();
+  return claims;
+}
+
 const actions = {
+  async config() { return { google: process.env.GOOGLE_CLIENT_ID || null }; },
+  async google(req, res, b) {
+    const g = await googleIdentity(b.credential);
+    const email = String(g.email).toLowerCase().slice(0, 254), name = text(g.name, 60) || email.split("@")[0].slice(0, 60);
+    let [u] = await sql`SELECT * FROM users WHERE google = ${g.sub}`;
+    if (!u) {
+      const [same] = await sql`SELECT * FROM users WHERE email = ${email}`;
+      if (same) {
+        /* Google ne garantit l'adresse que pour Gmail et les domaines qu'il héberge */
+        if (same.google || !(email.endsWith("@gmail.com") || g.hd)) throw new Refused(409, "Un compte existe déjà avec cet e-mail. Connectez-vous avec son mot de passe.");
+        /* l'adresse n'avait jamais été vérifiée : l'ancien mot de passe et les sessions sont annulés */
+        [u] = await sql`UPDATE users SET google = ${g.sub}, password = '!', fails = 0, locked_until = NULL WHERE id = ${same.id} RETURNING *`;
+        await sql`DELETE FROM sessions WHERE user_id = ${u.id}`;
+      } else {
+        [u] = await sql`INSERT INTO users (email, name, password, google) VALUES (${email}, ${name}, '!', ${g.sub}) ON CONFLICT (email) DO NOTHING RETURNING *`;
+        if (!u) throw new Refused(409, "Réessayez.");
+      }
+    }
+    await openSession(res, u.id);
+    return { user: pub(await tagged(u)) };
+  },
+  async setNotice(req, res, b) {
+    await adminOnly(req);
+    const text = typeof b.text === "string" ? b.text.trim() : "";
+    if (text.length > 300) throw new Refused(400, "300 caractères au maximum.");
+    await sql`INSERT INTO notice (text) VALUES (${text})`;
+    return { notice: await currentNotice() };
+  },
+  /* mot de passe oublié : l'administrateur donne un mot de passe temporaire, après avoir vérifié la personne */
+  async resetPassword(req, res, b) {
+    await adminOnly(req);
+    if (!Number.isInteger(b.id)) throw new Refused(400, "Compte inconnu.");
+    const [u] = await sql`SELECT id, admin FROM users WHERE id = ${b.id}`;
+    if (!u) throw new Refused(404, "Compte inconnu.");
+    if (u.admin) throw new Refused(403, "Le mot de passe d'un administrateur ne se réinitialise pas ici.");
+    const password = [...randomBytes(12)].map(x => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 56]).join("");
+    await sql`UPDATE users SET password = ${await hashPassword(password)}, fails = 0, locked_until = NULL WHERE id = ${u.id}`;
+    await sql`DELETE FROM sessions WHERE user_id = ${u.id}`;
+    return { password };
+  },
   /* signalements et suggestions */
   async report(req, res, b) {
     const u = await currentUser(req);
@@ -168,7 +236,7 @@ const actions = {
     const device = ["telephone", "tablette", "ordinateur"].includes(b.device) ? b.device : null;
     await sql`UPDATE users SET last_seen = now(), device = ${device}, installed = installed OR ${b.installed === true} WHERE id = ${u.id}`;
     await sql`INSERT INTO visits (user_id, day) VALUES (${u.id}, ${today()}) ON CONFLICT (user_id, day) DO UPDATE SET hits = visits.hits + 1`;
-    return { ok: true };
+    return { ok: true, notice: await currentNotice() };
   },
   async live(req) {
     await adminOnly(req);
@@ -179,7 +247,7 @@ const actions = {
       (SELECT count(*) FROM visits WHERE day = ${today()}::date)::int AS active_today,
       (SELECT count(*) FROM users WHERE last_seen > now() - interval '7 minutes')::int AS online,
       (SELECT count(*) FROM reports WHERE NOT done)::int AS pending, (SELECT coalesce(max(id), 0) FROM reports)::int AS last_report`;
-    return { ...c, list: online, at: new Date().toISOString() };
+    return { ...c, list: online, notice: await currentNotice(), at: new Date().toISOString() };
   },
   async stats(req) {
     await adminOnly(req);
@@ -207,7 +275,7 @@ const actions = {
     }
     return { today: today(), daily, monthly, active, answers,
       top: Object.entries(drugs).sort((a, b) => b[1] - a[1]).slice(0, 10),
-      users: users.map(({ id, ...u }) => ({ ...u, answers: mine[id] || 0 })) };
+      users: users.map(u => ({ ...u, answers: mine[u.id] || 0 })) };
   },
   async ranking(req) {
     const u = await currentUser(req), month = monthOf(0), before = monthOf(1);
@@ -289,7 +357,8 @@ const actions = {
   },
   async remove(req, res, b) {
     const u = await currentUser(req);
-    if (!(await checkPassword(String(b.password || "").slice(0, 128), u.password))) throw new Refused(400, "Mot de passe incorrect.");
+    if (u.password === "!") { if (String(b.email || "").trim().toLowerCase() !== u.email) throw new Refused(400, "Saisissez l'e-mail de ce compte pour confirmer."); }
+    else if (!(await checkPassword(String(b.password || "").slice(0, 128), u.password))) throw new Refused(400, "Mot de passe incorrect.");
     await sql`DELETE FROM users WHERE id = ${u.id}`;
     res.setHeader("Set-Cookie", cookie("", 0));
     return { ok: true };
