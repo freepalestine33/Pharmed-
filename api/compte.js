@@ -35,6 +35,10 @@ function db() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
     await sql`CREATE TABLE IF NOT EXISTS notice (id SERIAL PRIMARY KEY, text TEXT NOT NULL)`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS google TEXT`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_id BIGINT`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_code TEXT`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_ok BOOLEAN NOT NULL DEFAULT false`;
+    await sql`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`;
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -165,7 +169,63 @@ async function googleIdentity(token) {
   return claims;
 }
 
+/* Canal Telegram : un bot, administrateur du canal, vérifie que la personne l'a rejoint.
+   Le jeton du bot reste dans la variable Vercel TELEGRAM_BOT_TOKEN, jamais dans le code. */
+const CHANNEL = "@PharMedl";
+const botToken = () => process.env.TELEGRAM_BOT_TOKEN || "";
+const hookSecret = () => sha("webhook:" + botToken()).slice(0, 48);
+async function telegram(method, data) {
+  const j = await (await fetch(`https://api.telegram.org/bot${botToken()}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}), signal: AbortSignal.timeout(8000) })).json();
+  if (!j.ok) throw new Error("Telegram " + method + " : " + j.description);
+  return j.result;
+}
+const inChannel = async id => {
+  const m = await telegram("getChatMember", { chat_id: CHANNEL, user_id: Number(id) });
+  return ["creator", "administrator", "member"].includes(m.status) || (m.status === "restricted" && m.is_member === true);
+};
+const setting = async key => (await sql`SELECT value FROM settings WHERE key = ${key}`)[0]?.value;
+const saveSetting = (key, value) => sql`INSERT INTO settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+async function verifyMember(u) {
+  let member = false;
+  try { member = await inChannel(u.tg_id); } catch (e) { console.error(e.message); }
+  if (member) await sql`UPDATE users SET tg_ok = true WHERE id = ${u.id}`;
+  return member;
+}
+/* messages reçus par le bot ; la réponse part directement dans la réponse HTTP */
+async function botMessage(update) {
+  const m = update?.message;
+  if (!m?.from || m.chat?.type !== "private" || !String(m.text || "").startsWith("/start")) return {};
+  const say = text => ({ method: "sendMessage", chat_id: m.chat.id, text });
+  const code = m.text.split(/\s+/)[1] || "";
+  const [u] = code ? await sql`UPDATE users SET tg_id = ${m.from.id} WHERE tg_code = ${code} RETURNING *` : [];
+  if (!u) return say("Pour vérifier votre compte, ouvrez Pharmed et touchez « Vérifier avec Telegram ».");
+  return say(await verifyMember(u) ? "✅ Compte vérifié. Bienvenue ! Retournez dans Pharmed."
+    : `Rejoignez d'abord le canal https://t.me/${CHANNEL.slice(1)} puis retournez dans Pharmed et touchez « J'ai rejoint ».`);
+}
+
 const actions = {
+  async tgStatus(req) {
+    const u = await currentUser(req);
+    if (u.admin || u.tg_ok || !botToken() || await setting("tg_on") !== "1") return { required: false };
+    if (u.tg_id && await verifyMember(u)) return { required: false };
+    const code = u.tg_code || randomBytes(12).toString("base64url");
+    if (!u.tg_code) await sql`UPDATE users SET tg_code = ${code} WHERE id = ${u.id}`;
+    return { required: true, started: !!u.tg_id, channel: `https://t.me/${CHANNEL.slice(1)}`, bot: `https://t.me/${await setting("tg_bot")}?start=${code}` };
+  },
+  async tgSetup(req, res, b) {
+    await adminOnly(req);
+    if (b.on !== true) { await saveSetting("tg_on", "0"); return { ok: true }; }
+    if (!botToken()) throw new Refused(400, "Ajoutez d'abord TELEGRAM_BOT_TOKEN dans Vercel, puis redéployez.");
+    let bot;
+    try { bot = await telegram("getMe"); } catch { throw new Refused(400, "Le jeton du bot est refusé par Telegram. Vérifiez TELEGRAM_BOT_TOKEN."); }
+    let role = "";
+    try { role = (await telegram("getChatMember", { chat_id: CHANNEL, user_id: bot.id })).status; } catch {}
+    if (role !== "administrator") throw new Refused(400, `Ajoutez @${bot.username} comme administrateur du canal ${CHANNEL}, puis réessayez.`);
+    await telegram("setWebhook", { url: `https://${req.headers.host}/api/compte`, secret_token: hookSecret(), allowed_updates: ["message"], drop_pending_updates: true });
+    await saveSetting("tg_bot", bot.username);
+    await saveSetting("tg_on", "1");
+    return { ok: true };
+  },
   async config() { return { google: GOOGLE_ID }; },
   async google(req, res, b) {
     const g = await googleIdentity(b.credential);
@@ -248,7 +308,9 @@ const actions = {
       (SELECT count(*) FROM visits WHERE day = ${today()}::date)::int AS active_today,
       (SELECT count(*) FROM users WHERE last_seen > now() - interval '7 minutes')::int AS online,
       (SELECT count(*) FROM reports WHERE NOT done)::int AS pending, (SELECT coalesce(max(id), 0) FROM reports)::int AS last_report`;
-    return { ...c, list: online, notice: await currentNotice(), at: new Date().toISOString() };
+    const [v] = await sql`SELECT count(*) FILTER (WHERE tg_ok)::int AS verified FROM users`;
+    const tg = { token: !!botToken(), on: await setting("tg_on") === "1", bot: await setting("tg_bot") || "", verified: v.verified };
+    return { ...c, list: online, notice: await currentNotice(), tg, at: new Date().toISOString() };
   },
   async stats(req) {
     await adminOnly(req);
@@ -356,20 +418,18 @@ const actions = {
     res.setHeader("Set-Cookie", cookie("", 0));
     return { ok: true };
   },
-  async remove(req, res, b) {
-    const u = await currentUser(req);
-    if (u.password === "!") { if (String(b.email || "").trim().toLowerCase() !== u.email) throw new Refused(400, "Saisissez l'e-mail de ce compte pour confirmer."); }
-    else if (!(await checkPassword(String(b.password || "").slice(0, 128), u.password))) throw new Refused(400, "Mot de passe incorrect.");
-    await sql`DELETE FROM users WHERE id = ${u.id}`;
-    res.setHeader("Set-Cookie", cookie("", 0));
-    return { ok: true };
-  },
 };
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   try {
     if (req.method !== "POST") throw new Refused(405, "Méthode non autorisée.");
+    const hook = req.headers["x-telegram-bot-api-secret-token"];
+    if (hook !== undefined) { // appel de Telegram, reconnu par son secret
+      if (!botToken() || sha(String(hook)) !== sha(hookSecret())) throw new Refused(403, "Refusé.");
+      await db();
+      return res.status(200).json(await botMessage(req.body));
+    }
     const origin = req.headers.origin;
     if (origin && new URL(origin).host !== req.headers.host) throw new Refused(403, "Origine refusée.");
     if (!String(req.headers["content-type"]).startsWith("application/json")) throw new Refused(415, "Format refusé.");
