@@ -39,6 +39,14 @@ function db() {
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_code TEXT`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_ok BOOLEAN NOT NULL DEFAULT false`;
     await sql`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS place TEXT`;
+    await sql`CREATE TABLE IF NOT EXISTS duels (code TEXT PRIMARY KEY, host INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL,
+      questions JSONB NOT NULL, start_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`CREATE TABLE IF NOT EXISTS duel_players (code TEXT NOT NULL REFERENCES duels(code) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      answers JSONB NOT NULL DEFAULT '{}', points INT NOT NULL DEFAULT 0, joined_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (code, user_id))`;
+    await sql`CREATE TABLE IF NOT EXISTS prices (id SERIAL PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE SET NULL, brand TEXT NOT NULL, dci TEXT NOT NULL,
+      dosage TEXT NOT NULL, pack TEXT NOT NULL DEFAULT '', ppa NUMERIC(10,2) NOT NULL, remb BOOLEAN NOT NULL, year INT NOT NULL,
+      ok BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -52,7 +60,7 @@ async function checkPassword(p, stored) {
   const again = await hashPassword(p, stored.split(":")[0]);
   return timingSafeEqual(Buffer.from(again), Buffer.from(stored));
 }
-const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, anon: isAnon(u), tag: u.tag, admin: u.admin === true, pwd: u.password !== "!" });
+const pub = u => ({ email: u.email, name: u.name, role: u.role, detail: u.detail, wilaya: u.wilaya, place: u.place || "", anon: isAnon(u), tag: u.tag, admin: u.admin === true, pwd: u.password !== "!" });
 /* ranked = false : ancien réglage « masqué », traité comme anonyme */
 const isAnon = u => u.anon === true || u.ranked === false;
 const newTag = () => [...randomBytes(5)].map(x => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
@@ -203,7 +211,116 @@ async function botMessage(update) {
     : `Rejoignez d'abord le canal https://t.me/${CHANNEL.slice(1)} puis retournez dans Pharmed et touchez « J'ai rejoint ».`);
 }
 
+/* compétition : tout le monde suit la même horloge, chaque question a sa fenêtre, suivie de 4 s de correction */
+const REVEAL = 4000;
+function timeline(questions, start) {
+  let t = start;
+  return questions.map(q => { const from = t, to = t + q.t * 1000; t = to + REVEAL; return { from, to }; });
+}
+const duelCode = b => { const c = text(b.code, 8).toUpperCase(); if (!/^[A-Z2-9]{6}$/.test(c)) throw new Refused(400, "Code de 6 caractères attendu."); return c; };
+const findDuel = async code => {
+  const [d] = await sql`SELECT code, host, title, questions, extract(epoch FROM start_at) * 1000 AS start, extract(epoch FROM now()) * 1000 AS now
+    FROM duels WHERE code = ${code} AND created_at > now() - interval '1 day'`;
+  if (!d) throw new Refused(404, "Partie introuvable ou terminée depuis plus d'un jour.");
+  return { ...d, start: d.start === null ? null : Number(d.start), now: Number(d.now) };
+};
+async function duelView(d, u) {
+  const rows = await sql`SELECT p.user_id, p.answers, p.points, x.name, x.anon, x.ranked, x.tag, x.id
+    FROM duel_players p JOIN users x ON x.id = p.user_id WHERE p.code = ${d.code} ORDER BY p.points DESC, p.joined_at`;
+  const me = rows.find(r => r.user_id === u.id);
+  if (!me) throw new Refused(403, "Rejoignez d'abord la partie.");
+  const line = d.start === null ? null : timeline(d.questions, d.start);
+  const over = !!line && d.now > line.at(-1).to;
+  return {
+    code: d.code, title: d.title, host: d.host === u.id, count: d.questions.length, over,
+    startsIn: d.start === null ? null : Math.round(d.start - d.now),
+    players: await Promise.all(rows.map(async r => ({ name: isAnon(r) ? `Anonyme #${(await tagged(r)).tag}` : shortName(r.name), points: r.points, me: r.user_id === u.id,
+      good: Object.values(r.answers).filter(a => a[1]).length }))),
+    /* la bonne réponse ne sort qu'après la fenêtre, ou pour une question déjà répondue */
+    questions: line ? d.questions.map((q, i) => ({ k: q.k, s: q.s, o: q.o, t: q.t, mine: me.answers[i]?.[0] ?? null,
+      a: d.now > line[i].to || me.answers[i] ? q.a : null })) : [],
+  };
+}
+
 const actions = {
+  async duelCreate(req, res, b) {
+    const u = await currentUser(req);
+    const list = Array.isArray(b.questions) ? b.questions : [];
+    const seconds = [0, 10, 15, 20, 30, 45].includes(b.seconds) ? b.seconds : 0;
+    if (list.length < 3 || list.length > 30) throw new Refused(400, "Entre 3 et 30 questions.");
+    const questions = list.map(q => {
+      const k = text(q?.k, 120), s = text(q?.s, 200), o = Array.isArray(q?.o) ? q.o.map(x => text(x, 160)) : [];
+      if (!k || !s || o.length < 2 || o.length > 4 || o.some(x => !x) || !Number.isInteger(q.a) || q.a < 0 || q.a >= o.length) throw new Refused(400, "Question invalide.");
+      return { k, s, o, a: q.a, t: seconds || Math.min(30, Math.max(12, Math.round(10 + (k.length + s.length + o.join("").length) / 12))) };
+    });
+    await sql`DELETE FROM duels WHERE created_at < now() - interval '1 day'`;
+    const [c] = await sql`SELECT count(*)::int AS n FROM duels WHERE host = ${u.id}`;
+    if (c.n >= 30) throw new Refused(429, "Vous avez créé beaucoup de parties aujourd'hui.");
+    const code = [...randomBytes(6)].map(x => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
+    await sql`INSERT INTO duels (code, host, title, questions) VALUES (${code}, ${u.id}, ${text(b.title, 80) || "Compétition"}, ${JSON.stringify(questions)}::jsonb)`;
+    await sql`INSERT INTO duel_players (code, user_id) VALUES (${code}, ${u.id})`;
+    return duelView(await findDuel(code), u);
+  },
+  async duelJoin(req, res, b) {
+    const u = await currentUser(req), d = await findDuel(duelCode(b));
+    const [me] = await sql`SELECT 1 AS x FROM duel_players WHERE code = ${d.code} AND user_id = ${u.id}`;
+    if (!me) {
+      if (d.start !== null && d.now > timeline(d.questions, d.start).at(-1).to) throw new Refused(409, "Cette partie est terminée.");
+      const [c] = await sql`SELECT count(*)::int AS n FROM duel_players WHERE code = ${d.code}`;
+      if (c.n >= 20) throw new Refused(409, "La partie est complète (20 joueurs).");
+      await sql`INSERT INTO duel_players (code, user_id) VALUES (${d.code}, ${u.id}) ON CONFLICT DO NOTHING`;
+    }
+    return duelView(d, u);
+  },
+  async duelState(req, res, b) {
+    const u = await currentUser(req);
+    return duelView(await findDuel(duelCode(b)), u);
+  },
+  async duelStart(req, res, b) {
+    const u = await currentUser(req), code = duelCode(b);
+    const [d] = await sql`UPDATE duels SET start_at = coalesce(start_at, now() + interval '5 seconds') WHERE code = ${code} AND host = ${u.id} RETURNING code`;
+    if (!d) throw new Refused(403, "Seul le créateur lance la partie.");
+    return duelView(await findDuel(code), u);
+  },
+  async duelAnswer(req, res, b) {
+    const u = await currentUser(req), d = await findDuel(duelCode(b)), i = b.i;
+    if (d.start === null || !Number.isInteger(i) || i < 0 || i >= d.questions.length || !Number.isInteger(b.choice) || b.choice < 0 || b.choice >= d.questions[i].o.length) throw new Refused(400, "Réponse invalide.");
+    const w = timeline(d.questions, d.start)[i];
+    if (d.now < w.from - 1500 || d.now > w.to + 2500) throw new Refused(409, "Trop tard pour cette question.");
+    const good = b.choice === d.questions[i].a;
+    const points = good ? 100 + Math.round(50 * Math.max(0, Math.min(1, (w.to - d.now) / (w.to - w.from)))) : 0;
+    const saved = await sql`UPDATE duel_players SET answers = answers || jsonb_build_object(${String(i)}::text, ${JSON.stringify([b.choice, good])}::jsonb), points = points + ${points}
+      WHERE code = ${d.code} AND user_id = ${u.id} AND NOT answers ? ${String(i)} RETURNING points`;
+    if (!saved.length) throw new Refused(409, "Déjà répondu.");
+    return { good, a: d.questions[i].a, gained: points, total: saved[0].points };
+  },
+  /* prix relevés sur les vignettes : proposés par les utilisateurs, publiés après validation */
+  async prices() {
+    return { list: await sql`SELECT brand, dci, dosage, pack, ppa::float AS ppa, remb, year FROM prices WHERE ok ORDER BY year DESC, id DESC LIMIT 5000` };
+  },
+  async priceAdd(req, res, b) {
+    const u = await currentUser(req);
+    const brand = text(b.brand, 60), dci = text(b.dci, 120), dosage = text(b.dosage, 30), pack = text(b.pack, 30);
+    const ppa = Math.round(Number(String(b.ppa).replace(",", ".")) * 100) / 100, year = Number(b.year);
+    if (!brand || !dci || !dosage) throw new Refused(400, "Indiquez la marque et le dosage.");
+    if (!(ppa >= 1 && ppa <= 1000000)) throw new Refused(400, "Indiquez le PPA en dinars.");
+    if (!Number.isInteger(year) || year < 2015 || year > algiers().getUTCFullYear()) throw new Refused(400, "Année de fabrication invalide.");
+    const [c] = await sql`SELECT count(*)::int AS n FROM prices WHERE user_id = ${u.id} AND created_at > now() - interval '1 day'`;
+    if (c.n >= 20) throw new Refused(429, "Merci ! Revenez demain pour en proposer d'autres.");
+    await sql`INSERT INTO prices (user_id, brand, dci, dosage, pack, ppa, remb, year, ok) VALUES (${u.id}, ${brand}, ${dci}, ${dosage}, ${pack}, ${ppa}, ${b.remb === true}, ${year}, ${u.admin === true})`;
+    return { published: u.admin === true };
+  },
+  async pricePending(req) {
+    await adminOnly(req);
+    return { list: await sql`SELECT p.id, p.brand, p.dci, p.dosage, p.pack, p.ppa::float AS ppa, p.remb, p.year, u.name FROM prices p LEFT JOIN users u ON u.id = p.user_id WHERE NOT p.ok ORDER BY p.id LIMIT 200` };
+  },
+  async priceReview(req, res, b) {
+    await adminOnly(req);
+    if (!Number.isInteger(b.id)) throw new Refused(400, "Prix inconnu.");
+    if (b.ok === true) await sql`UPDATE prices SET ok = true WHERE id = ${b.id}`;
+    else await sql`DELETE FROM prices WHERE id = ${b.id}`;
+    return { ok: true };
+  },
   async tgStatus(req) {
     const u = await currentUser(req);
     if (u.admin || u.tg_ok || !botToken() || await setting("tg_on") !== "1") return { required: false };
@@ -301,7 +418,7 @@ const actions = {
   },
   async live(req) {
     await adminOnly(req);
-    const online = await sql`SELECT name, role, wilaya, device, last_seen FROM users
+    const online = await sql`SELECT name, role, wilaya, place, device, last_seen FROM users
       WHERE last_seen > now() - interval '7 minutes' ORDER BY last_seen DESC LIMIT 100`;
     const [c] = await sql`SELECT (SELECT count(*) FROM users)::int AS users,
       (SELECT count(*) FROM users WHERE (created_at AT TIME ZONE 'UTC' + interval '1 hour')::date = ${today()}::date)::int AS new_today,
@@ -319,7 +436,7 @@ const actions = {
     const monthly = await sql`SELECT to_char(day, 'YYYY-MM') AS month, count(DISTINCT user_id)::int AS n FROM visits WHERE day >= ${year}::date GROUP BY 1`;
     const [active] = await sql`SELECT count(DISTINCT user_id) FILTER (WHERE day >= ${daysBefore(6)}::date)::int AS week,
       count(DISTINCT user_id) FILTER (WHERE day >= ${month}::date)::int AS month FROM visits`;
-    const users = await sql`SELECT u.id, u.name, u.email, u.role, u.detail, u.wilaya, u.device, u.installed, u.last_seen,
+    const users = await sql`SELECT u.id, u.name, u.email, u.role, u.detail, u.wilaya, u.place, u.device, u.installed, u.last_seen,
       (u.created_at AT TIME ZONE 'UTC' + interval '1 hour')::date::text AS joined,
       (SELECT count(*) FROM visits v WHERE v.user_id = u.id)::int AS days,
       EXISTS (SELECT 1 FROM visits v WHERE v.user_id = u.id AND v.day >= (u.created_at AT TIME ZONE 'UTC' + interval '1 hour')::date + 7) AS back
@@ -399,9 +516,11 @@ const actions = {
     const u = await currentUser(req);
     const wilaya = Number(b.wilaya), detail = text(b.detail, 80), name = text(b.name, 60) || u.name;
     if (!ROLES.includes(b.role)) throw new Refused(400, "Choisissez votre profil.");
-    if (!Number.isInteger(wilaya) || wilaya < 1 || wilaya > 69) throw new Refused(400, "Choisissez votre wilaya.");
+    if (!Number.isInteger(wilaya) || (wilaya < 1 || wilaya > 69) && wilaya !== 99) throw new Refused(400, "Choisissez votre wilaya.");
+    const place = wilaya === 99 ? text(b.place, 60) : "";
+    if (wilaya === 99 && !place) throw new Refused(400, "Indiquez votre ville et pays.");
     if (b.role === "autre" && !detail) throw new Refused(400, "Précisez votre profil.");
-    const [n] = await sql`UPDATE users SET name = ${name}, role = ${b.role}, detail = ${detail}, wilaya = ${wilaya} WHERE id = ${u.id} RETURNING *`;
+    const [n] = await sql`UPDATE users SET name = ${name}, role = ${b.role}, detail = ${detail}, wilaya = ${wilaya}, place = ${place} WHERE id = ${u.id} RETURNING *`;
     return { user: pub(n) };
   },
   async password(req, res, b) {
