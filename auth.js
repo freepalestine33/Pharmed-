@@ -3,9 +3,10 @@
 const WILAYAS=["Adrar","Chlef","Laghouat","Oum El Bouaghi","Batna","Béjaïa","Biskra","Béchar","Blida","Bouira","Tamanrasset","Tébessa","Tlemcen","Tiaret","Tizi Ouzou","Alger","Djelfa","Jijel","Sétif","Saïda","Skikda","Sidi Bel Abbès","Annaba","Guelma","Constantine","Médéa","Mostaganem","M'Sila","Mascara","Ouargla","Oran","El Bayadh","Illizi","Bordj Bou Arreridj","Boumerdès","El Tarf","Tindouf","Tissemsilt","El Oued","Khenchela","Souk Ahras","Tipaza","Mila","Aïn Defla","Naâma","Aïn Témouchent","Ghardaïa","Relizane","Timimoun","Bordj Badji Mokhtar","Ouled Djellal","Béni Abbès","In Salah","In Guezzam","Touggourt","Djanet","El M'Ghair","El Meniaa","Aflou","Barika","El Kantara","Bir El Ater","El Aricha","Ksar Chellala","Aïn Ouessara","Messaad","Ksar El Boukhari","Bou Saâda","El Abiodh Sidi Cheikh"];
 const TELEGRAM="https://t.me/PharMedl"; // canal ; les messages privés s'activent dans ses réglages
 window.pharmedRef=()=>({WILAYAS,ROLES});
-const ROLES=[["etudiant","🎓","Étudiant en médecine"],["interne","🩺","Interne"],["resident","🏥","Résident"],["generaliste","👨‍⚕️","Médecin généraliste"],["specialiste","🔬","Médecin spécialiste"],["pharmacien","💊","Pharmacien"],["autre","✨","Autre"]];
-const FEATURES=[["🗺️","La carte des médicaments","Plus de 1 000 DCI du marché algérien, classées par système."],["🧬","Où ça agit","Un schéma et des tableaux comparatifs pour comprendre."],["📋","Listes et classes","Liste I, Liste II, stupéfiants, générations et types."],["⚠️","Interactions","Vérifiez une ordonnance et les associations à éviter."],["🧠","Mémoriser","Cartes, QCM et suivi de votre progression."],["🔄","Sur tous vos appareils","Votre progression vous suit avec votre compte."]];
+const ROLES=[["etudiant","cap","Étudiant en médecine"],["interne","steth","Interne"],["resident","building","Résident"],["generaliste","user","Médecin généraliste"],["specialiste","search","Médecin spécialiste"],["pharmacien","pill","Pharmacien"],["autre","dots","Autre"]];
+const FEATURES=[["map","La carte des médicaments","Plus de 1 000 DCI du marché algérien, classées par système."],["target","Où ça agit","Un schéma et des tableaux comparatifs pour comprendre."],["list","Listes et classes","Liste I, Liste II, stupéfiants, générations et types."],["alert","Interactions","Vérifiez une ordonnance et les associations à éviter."],["layers","Mémoriser","Cartes, QCM et suivi de votre progression."],["sync","Sur tous vos appareils","Votre progression vous suit avec votre compte."]];
 const css=`
+.st-nav{justify-content:flex-start!important;gap:12px!important;text-decoration:none;color:var(--fg)!important;text-align:left}.st-nav>span{flex:1!important;min-width:0}.st-nav>.ic{color:var(--mut);opacity:.6}.st-ic{width:29px;height:29px;flex:none;border-radius:8px;display:grid;place-items:center;color:#fff;background:var(--t)}.st-out{color:#E5484D!important}.au-feats span{color:var(--acc)}.au-roles button span{color:var(--acc)}
 #auth,#account{position:fixed;inset:0;z-index:1000;background:var(--bg);color:var(--fg);overflow-y:auto;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif}
 #auth[hidden],#account[hidden]{display:none}
 .au-wrap{min-height:100%;display:grid;align-content:center;justify-items:center;gap:28px;padding:32px 18px;box-sizing:border-box}
@@ -71,7 +72,7 @@ const field=(label,attrs)=>{const i=h("input",attrs);if(attrs.type!=="password")
  const b=h("button",{type:"button",onclick:()=>{const s=i.type==="password";i.type=s?"text":"password";b.textContent=s?"Masquer":"Afficher"}},"Afficher");return h("label",{},label,h("div",{class:"au-pass"},i,b))};
 const form=(kids,label,submit)=>{const msg=h("p",{class:"au-msg",role:"alert"}),go=h("button",{class:"au-go"},label);
  const f=h("form",{style:"display:grid;gap:12px",novalidate:true,onsubmit:async e=>{e.preventDefault();go.disabled=true;msg.textContent="";msg.className="au-msg";try{const done=await submit(Object.fromEntries(new FormData(f)));if(done){msg.className="au-msg ok";msg.textContent=done}}catch(x){msg.textContent=x.message}go.disabled=false}},...kids,msg,go);return f};
-const brand=()=>h("div",{class:"au-brand"},h("h1",{},"Pharmed"),h("p",{},"Les médicaments d'Algérie, visuels et faciles à retenir."),h("ul",{class:"au-feats"},...FEATURES.map(([i,t,d])=>h("li",{},h("span",{"aria-hidden":"true"},i),h("div",{},h("b",{},t),h("small",{},d))))));
+const brand=()=>h("div",{class:"au-brand"},h("h1",{},"Pharmed"),h("p",{},"Les médicaments d'Algérie, visuels et faciles à retenir."),h("ul",{class:"au-feats"},...FEATURES.map(([i,t,d])=>h("li",{},h("span",{"aria-hidden":"true"},window.ic(i,21)),h("div",{},h("b",{},t),h("small",{},d))))));
 
 /* bouton Google : affiché seulement si le serveur a un identifiant client et que le script de Google se charge */
 let googleId,googleLib;
@@ -99,11 +100,12 @@ function welcome(mode="signup"){const up=mode==="signup";
 function profileForm(label,after){let role=user.role||"";
  const detail=h("label",{},h("span",{},""),h("input",{name:"detail",maxlength:80,value:user.detail||""}));
  const sync=()=>{detail.hidden=!["specialiste","autre"].includes(role);detail.firstChild.textContent=role==="specialiste"?"Spécialité (facultatif)":"Précisez"};
- const roles=h("div",{class:"au-roles",role:"group","aria-label":"Vous êtes"},...ROLES.map(([v,i,t])=>h("button",{type:"button","data-v":v,"aria-pressed":String(v===role),onclick:e=>{role=v;for(const b of roles.children)b.setAttribute("aria-pressed",String(b.dataset.v===v));sync()}},h("span",{"aria-hidden":"true"},i),t)));
- const wil=h("select",{name:"wilaya",required:true},h("option",{value:""},"Choisir…"),...WILAYAS.map((n,i)=>h("option",{value:i+1},`${String(i+1).padStart(2,"0")} · ${n}`)));wil.value=user.wilaya||"";sync();
- return form([roles,detail,h("label",{},"Wilaya",wil)],label,async d=>{const r=await api("profile",{...d,role,detail:["specialiste","autre"].includes(role)?d.detail:""});user=r.user;return after()})}
+ const roles=h("div",{class:"au-roles",role:"group","aria-label":"Vous êtes"},...ROLES.map(([v,i,t])=>h("button",{type:"button","data-v":v,"aria-pressed":String(v===role),onclick:e=>{role=v;for(const b of roles.children)b.setAttribute("aria-pressed",String(b.dataset.v===v));sync()}},h("span",{"aria-hidden":"true"},window.ic(i,24)),t)));
+ const place=h("label",{},"Votre ville et pays",h("input",{name:"place",maxlength:60,value:user.place||"",placeholder:"Ex. : Tunis, Tunisie"}));
+ const wil=h("select",{name:"wilaya",required:true},h("option",{value:""},"Choisir…"),...WILAYAS.map((n,i)=>h("option",{value:i+1},`${String(i+1).padStart(2,"0")} · ${n}`)));wil.append(h("option",{value:99},"Autre · hors d'Algérie"));wil.value=user.wilaya||"";const away=()=>{place.hidden=wil.value!=="99";place.lastChild.required=!place.hidden};wil.addEventListener("change",away);away();sync();
+ return form([roles,detail,h("label",{},"Wilaya",wil),place],label,async d=>{const r=await api("profile",{...d,role,detail:["specialiste","autre"].includes(role)?d.detail:""});user=r.user;return after()})}
 
-const onboarding=()=>show(h("div",{class:"au-card"},h("h2",{},`Bonjour ${user.name.split(" ")[0]} 👋`),h("p",{},"Vous êtes… ?"),profileForm("Commencer",()=>{enter(user)})));
+const onboarding=()=>show(h("div",{class:"au-card"},h("h2",{},`Bonjour ${user.name.split(" ")[0]}`),h("p",{},"Vous êtes… ?"),profileForm("Commencer",()=>{enter(user)})));
 
 let saving=Promise.resolve();
 const avatar=()=>user.name.trim()[0].toUpperCase();
@@ -111,8 +113,8 @@ function appGroup(group){const app=window.pharmedApp;if(!app)return null;
  const line=(label,value)=>h("div",{class:"st-row"},h("span",{},label),h("span",{class:"st-val"},value));
  const hint=h("p",{class:"st-hint",hidden:true},app.hint());
  const badge=(label,ok,text)=>h("div",{class:"st-row"},h("span",{},label),h("span",{class:"st-badge"+(ok?" ok":"")},text));
- return group("Application",badge("Hors ligne",app.ready(),app.ready()?"✓ Prêt":"Préparation…"),
-  app.installed()?badge("Installation",true,"✓ Installée"):h("button",{class:"st-row st-center",type:"button",onclick:()=>{if(app.canPrompt())app.install();else hint.hidden=!hint.hidden}},"Installer sur cet appareil"),
+ return group("Application",badge("Hors ligne",app.ready(),app.ready()?"Prêt":"Préparation…"),
+  app.installed()?badge("Installation",true,"Installée"):h("button",{class:"st-row st-center",type:"button",onclick:()=>{if(app.canPrompt())app.install();else hint.hidden=!hint.hidden}},"Installer sur cet appareil"),
   app.installed()?null:hint)}
 /* signaler une erreur, un problème ou proposer une idée ; context = fiche d'où l'on vient */
 window.pharmedReport=(context="")=>{
@@ -123,7 +125,7 @@ window.pharmedReport=(context="")=>{
  const text=h("textarea",{rows:6,maxlength:1000,"aria-label":"Votre message",placeholder:context?"Qu'est-ce qui est faux ou incomplet ? Indiquez votre source si possible.":"Décrivez le problème ou votre idée."});
  const msg=h("p",{class:"rp-msg",role:"status"}),send=h("button",{type:"submit",class:"rp-send"},"Envoyer");
  const form=h("form",{class:"rp-card",onsubmit:async e=>{e.preventDefault();send.disabled=true;msg.textContent="Envoi…";
-   try{await api("report",{kind:kind.value,message:text.value,context});form.replaceChildren(h("h2",{},"✓ Message envoyé"),h("p",{},"Merci, votre message a bien été reçu."),h("button",{type:"button",class:"rp-send",onclick:close},"Fermer"))}
+   try{await api("report",{kind:kind.value,message:text.value,context});form.replaceChildren(h("h2",{},"Message envoyé"),h("p",{},"Merci, votre message a bien été reçu."),h("button",{type:"button",class:"rp-send",onclick:close},"Fermer"))}
    catch(x){msg.textContent=x.message;send.disabled=false}}},
   h("div",{class:"rp-top"},h("h2",{},"Nous écrire"),h("button",{type:"button",class:"rp-x","aria-label":"Fermer",onclick:close},"✕")),
   context?h("p",{class:"rp-ctx"},"Fiche : "+context):null,kind,text,msg,send,h("p",{class:"rp-ctx"},"Ou sur notre canal Telegram : ",h("a",{href:TELEGRAM,target:"_blank",rel:"noopener noreferrer",style:"color:var(--acc)"},"@PharMedl")));
@@ -139,7 +141,7 @@ window.pharmedReport=(context="")=>{
 /* annonce de l'administrateur : reçue avec le signal de présence, fermée une fois pour toutes */
 window.pharmedNotice=n=>{document.getElementById("notice")?.remove();let seen;try{seen=localStorage.getItem("pharmed-notice")}catch{}
  if(!n||!user||seen===String(n.id))return;
- const box=h("div",{id:"notice",role:"status"},h("span",{"aria-hidden":"true"},"📣"),h("p",{},n.text),h("button",{type:"button","aria-label":"Fermer l'annonce",onclick:()=>{try{localStorage.setItem("pharmed-notice",n.id)}catch{}box.remove()}},"✕"));
+ const box=h("div",{id:"notice",role:"status"},h("span",{"aria-hidden":"true"},window.ic("megaphone",18)),h("p",{},n.text),h("button",{type:"button","aria-label":"Fermer l'annonce",onclick:()=>{try{localStorage.setItem("pharmed-notice",n.id)}catch{}box.remove()}},"✕"));
  document.body.append(box)};
 {const s=document.createElement("style");s.textContent=`#notice{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:800;max-width:460px;margin:0 auto;display:flex;gap:10px;align-items:flex-start;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:14px}#notice p{margin:0;flex:1;white-space:pre-wrap;overflow-wrap:anywhere}#notice button{border:0;background:var(--soft);color:var(--fg);width:28px;height:28px;border-radius:50%;cursor:pointer;flex:none}`;document.head.append(s)}
 
@@ -148,36 +150,37 @@ function account(){const back=document.activeElement;
  const pic=h("div",{class:"st-pic","aria-hidden":"true"},avatar()),title=h("h3",{},user.name),state=h("p",{class:"st-state",role:"status"});
  const row=(label,control)=>h("label",{class:"st-row"},h("span",{},label),control);
  const name=h("input",{value:user.name,maxlength:60,autocomplete:"name",enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}});
- const role=h("select",{},...ROLES.map(([v,i,t])=>h("option",{value:v},`${i}  ${t}`)));role.value=user.role;
+ const role=h("select",{},...ROLES.map(([v,i,t])=>h("option",{value:v},t)));role.value=user.role;
  const detail=h("input",{value:user.detail||"",maxlength:80,enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}}),detailRow=row("",detail);
- const wil=h("select",{},...WILAYAS.map((n,i)=>h("option",{value:i+1},`${String(i+1).padStart(2,"0")} · ${n}`)));wil.value=user.wilaya;
- const extra=()=>{const r=role.value;detailRow.hidden=!["specialiste","autre"].includes(r);detailRow.firstChild.textContent=r==="specialiste"?"Spécialité":"Précisez";detail.placeholder=r==="specialiste"?"Facultatif":"Obligatoire"};extra();
+ const wil=h("select",{},...WILAYAS.map((n,i)=>h("option",{value:i+1},`${String(i+1).padStart(2,"0")} · ${n}`)));wil.append(h("option",{value:99},"Autre · hors d'Algérie"));wil.value=user.wilaya;
+ const place=h("input",{value:user.place||"",maxlength:60,placeholder:"Ville, pays",enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}}),placeRow=row("Ville et pays",place);
+ const extra=()=>{const r=role.value;detailRow.hidden=!["specialiste","autre"].includes(r);detailRow.firstChild.textContent=r==="specialiste"?"Spécialité":"Précisez";detail.placeholder=r==="specialiste"?"Facultatif":"Obligatoire";placeRow.hidden=wil.value!=="99"};extra();
  const say=(text,kind="")=>{state.textContent=text;state.className="st-state "+kind};
  const save=()=>{extra();if(!name.value.trim())name.value=user.name;
   if(role.value==="autre"&&!detail.value.trim())return say("Précisez votre profil pour l'enregistrer.","bad");
-  const data={name:name.value.trim(),role:role.value,detail:detailRow.hidden?"":detail.value.trim(),wilaya:wil.value},me=user;say("Enregistrement…");
-  saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;keep("pharmed-user",user);title.textContent=user.name;shown.options[0].textContent=full();pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("✓ Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
- for(const c of [name,role,detail,wil])c.addEventListener("change",save);
+  if(wil.value==="99"&&!place.value.trim())return say("Indiquez votre ville et pays.","bad");
+  const data={name:name.value.trim(),role:role.value,detail:detailRow.hidden?"":detail.value.trim(),wilaya:wil.value,place:place.value.trim()},me=user;say("Enregistrement…");
+  saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;keep("pharmed-user",user);title.textContent=user.name;shown.options[0].textContent=full();pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
+ for(const c of [name,role,detail,wil,place])c.addEventListener("change",save);
  const ranking=()=>window.classement?.()||null;
  const full=()=>{const[a,...z]=user.name.trim().split(/\s+/);return z.length?`${a} ${z.at(-1)[0].toUpperCase()}.`:a};
  const shown=h("select",{},h("option",{value:""},full()),h("option",{value:"1"},user.tag?`Anonyme #${user.tag}`:"Anonyme"));shown.value=user.anon?"1":"";
  let was=shown.value;
- Object.assign(shown,{onchange:async()=>{try{const r=await api("visibility",{anon:shown.value==="1"});was=shown.value;user=r.user;keep("pharmed-user",user);window.classement?.reset();sheet.querySelector(".rank")?.replaceWith(ranking());say("✓ Modifications enregistrées","ok")}catch(x){shown.value=was;say(x.message,"bad")}}});
+ Object.assign(shown,{onchange:async()=>{try{const r=await api("visibility",{anon:shown.value==="1"});was=shown.value;user=r.user;keep("pharmed-user",user);window.classement?.reset();sheet.querySelector(".rank")?.replaceWith(ranking());say("Modifications enregistrées","ok")}catch(x){shown.value=was;say(x.message,"bad")}}});
  const group=(label,...rows)=>h("section",{},label&&h("h4",{},label),h("div",{class:"st-group"},...rows));
  const more=(text,fields,label,run,cls="")=>h("details",{class:"st-more "+cls},h("summary",{class:"st-row"},h("span",{},text)),form(fields,label,run));
+ const item=(icon,color,label,run,href)=>h(href?"a":"button",{class:"st-row st-nav",...(href?{href,target:"_blank",rel:"noopener noreferrer"}:{type:"button",onclick:run})},h("i",{class:"st-ic",style:`--t:${color}`},window.ic(icon,17)),h("span",{},label),window.ic("chevron",15));
  const done=h("button",{type:"button",class:"st-done",onclick:close},"OK");
  sheet.replaceChildren(h("div",{class:"st-back",onclick:e=>{if(e.target===e.currentTarget)close()}},h("div",{class:"st-panel"},
   h("div",{class:"st-bar"},h("h2",{},"Réglages"),done),
   h("div",{class:"st-me"},pic,title,h("p",{},user.email),h("p",{class:"st-sync",id:"au-sync"},window.pharmedSync?.status()||"")),
-  group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil)),state,
+  group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil),placeRow),state,
   group("Classement",ranking(),row("Afficher comme",shown)),
   appGroup(group),
-  user.admin&&window.pharmedAdmin?group("Administration",h("button",{class:"st-row st-center",type:"button",onclick:()=>{close();window.pharmedAdmin()}},"📊 Tableau de bord")):null,
-  window.dose?group("Outils",h("button",{class:"st-row st-center",type:"button",onclick:()=>{close();window.dose.open()}},"🧮 Calculateur de dose")):null,
-  group("Aide",h("button",{class:"st-row st-center",type:"button",onclick:()=>{close();window.pharmedReport()}},"💬 Signaler un problème ou suggérer"),h("a",{class:"st-row st-center st-link",href:TELEGRAM,target:"_blank",rel:"noopener noreferrer"},"✈️ Nous contacter sur Telegram")),
-  group("",h("button",{class:"st-row st-center",type:"button",onclick:()=>window.pharmedShare?.()},"📤 Partager avec vos amis"),h("a",{class:"st-row st-center st-link",href:"privacy.html",target:"_blank",rel:"noopener"},"Politique de confidentialité")),
+  group("Outils",window.duel?item("trophy","#E8890C","Compétition entre amis",()=>{close();window.duel.open()}):null,window.dose?item("calc","#1F9D55","Calculateur de dose",()=>{close();window.dose.open()}):null,user.admin&&window.pharmedPrix?item("tag","#8B5CF6","Prix proposés à valider",()=>{close();window.pharmedPrix.review()}):null,user.admin&&window.pharmedAdmin?item("chart","#0A84FF","Tableau de bord",()=>{close();window.pharmedAdmin()}):null),
+  group("Aide",item("chat","#0A84FF","Signaler ou suggérer",()=>{close();window.pharmedReport()}),item("send","#2AA1DA","Nous contacter sur Telegram",null,TELEGRAM),item("share","#5E5CE6","Partager avec vos amis",()=>window.pharmedShare?.()),item("shield","#8E8E93","Politique de confidentialité",null,"privacy.html")),
   user.pwd===false?null:group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
-  group("",h("button",{class:"st-row st-center",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")))));
+  group("",h("button",{class:"st-row st-center st-out",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")))));
  const sy=sheet.querySelector(".st-sync"),dot=()=>sy.classList.toggle("wait",!sy.textContent.startsWith("Progression"));new MutationObserver(dot).observe(sy,{childList:true});dot();
  sheet.hidden=false;document.addEventListener("keydown",esc);done.focus({preventScroll:true})}
 

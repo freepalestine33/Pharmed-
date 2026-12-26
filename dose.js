@@ -62,7 +62,7 @@ function widget(name){const list=D[name];if(!list)return null;
  kg.addEventListener("input",run);conc.addEventListener("input",run);pick?.addEventListener("change",run);run();
  return h("div",{class:"ds"},pick,h("label",{},h("span",{},"Poids (kg)"),kg),concRow,out,info)}
 
-const section=m=>D[m.name]?h("details",{class:"ds-box"},h("summary",{},"🧮 Calculer la dose selon le poids"),widget(m.name)):null;
+const section=m=>D[m.name]?h("details",{class:"ds-box"},h("summary",{},"Calculer la dose selon le poids"),widget(m.name)):null;
 function open(){document.getElementById("dose")?.remove();
  const names=Object.keys(D).sort((a,b)=>a.localeCompare(b,"fr")),host=h("div"),sel=h("select",{class:"ds-drug","aria-label":"Médicament"},...names.map(n=>h("option",{},n)));
  const draw=()=>host.replaceChildren(widget(sel.value));sel.addEventListener("change",draw);

@@ -38,8 +38,8 @@ window.pharmedSync={status,
 /* classement, affiché dans Mémoriser */
 const css=document.createElement("style");
 css.textContent=`.rank h3{display:flex;justify-content:space-between;margin:0 0 6px}.rank ol{list-style:none;margin:0;padding:0}
-.rank li,.rank .you{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px}.rank li>i{font-style:normal;font-size:22px;width:28px;text-align:center}.rank li>b,.rank .you>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
-.rank li.me{background:color-mix(in srgb,var(--acc) 12%,transparent)}.rank .you{margin-top:8px;background:var(--soft)}.rank .you>i{font-style:normal;font-weight:700;color:var(--acc);min-width:28px;text-align:center}.rank p{margin:8px 2px 0;font-size:12px;color:var(--mut)}.rank .champ{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:10px;border-radius:12px;background:rgba(242,184,40,.16)}.champ>i{font-style:normal;font-size:24px;width:28px;text-align:center}.champ>div{flex:1;min-width:0}.champ small{display:block;font-size:11.5px;color:var(--mut)}.champ b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank .invite{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);font-weight:600;cursor:pointer}`;
+.rank li,.rank .you{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px}.rank li>i{font-style:normal;font-size:13px;font-weight:700;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--soft)}.rank li:nth-child(1)>i{background:#E9B949;color:#3A2A00}.rank li:nth-child(2)>i{background:#C9CDD3;color:#222}.rank li:nth-child(3)>i{background:#D19A6A;color:#2E1600}.champ>i{display:grid;place-items:center;color:#B7860B}.rank li>b,.rank .you>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-group .rank .you>b{white-space:normal}.rank li.me{background:color-mix(in srgb,var(--acc) 12%,transparent)}.rank .you{margin-top:8px;background:var(--soft)}.rank .you>i{font-style:normal;font-weight:700;color:var(--acc);min-width:28px;text-align:center}.rank p{margin:8px 2px 0;font-size:12px;color:var(--mut)}.rank .champ{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:10px;border-radius:12px;background:rgba(242,184,40,.16)}.champ>i{font-style:normal;font-size:24px;width:28px;text-align:center}.champ>div{flex:1;min-width:0}.champ small{display:block;font-size:11.5px;color:var(--mut)}.champ b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank .invite{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);font-weight:600;cursor:pointer}`;
 document.head.append(css);
 let seen=null,at=0;
 const monthName=m=>new Date(m+"-15T12:00:00").toLocaleDateString("fr-FR",{month:"long"});
@@ -47,15 +47,15 @@ const thisMonth=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.get
 const de=m=>(/^[ao]/.test(monthName(m))?"d'":"de ")+monthName(m);
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 function draw(box_,data,note){const month=data?.month||thisMonth(),title=node("h3",null,`Classement ${de(month)}`),list=node("ol"),me=data?.me,parts=[title],c=data?.champion;
- if(c){const w=node("div","champ"),t=node("div");t.append(node("small",null,`Champion ${de(c.month)}`),node("b",null,c.name));w.append(node("i",null,"👑"),t,node("span",null,`${c.points.toLocaleString("fr-FR")} pts`));parts.push(w)}
- (data?.top||[]).forEach((r,i)=>{const li=node("li",r.me?"me":"");li.append(node("i",null,["🥇","🥈","🥉"][i]),node("b",null,r.name),node("span",null,`${r.points.toLocaleString("fr-FR")} pts`));list.append(li)});
+ if(c){const w=node("div","champ"),t=node("div");t.append(node("small",null,`Champion ${de(c.month)}`),node("b",null,c.name));const crown=node("i",null);crown.append(window.ic("trophy",22));w.append(crown,t,node("span",null,`${c.points.toLocaleString("fr-FR")} pts`));parts.push(w)}
+ (data?.top||[]).forEach((r,i)=>{const li=node("li",r.me?"me":"");li.append(node("i",null,String(i+1)),node("b",null,r.name),node("span",null,`${r.points.toLocaleString("fr-FR")} pts`));list.append(li)});
  if(data){if(data.top.length)parts.push(list);
   const you=node("div","you");
   if(me.place)you.append(node("i",null,me.place===1?"1er":`${me.place}e`),node("b",null,"Votre place"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
   else you.append(node("b",null,"Répondez juste pour entrer au classement"),node("span",null,`${me.points.toLocaleString("fr-FR")} pts`));
   parts.push(you)}
  parts.push(node("p",null,note||`Classement ${de(month)}, remis à zéro le 1er de chaque mois. 10 points par bonne réponse, 1 000 par jour au maximum.`));
- const invite=node("button","invite","📤 Inviter des amis");invite.type="button";invite.onclick=()=>window.pharmedShare?.();parts.push(invite);box_.replaceChildren(...parts)}
+ const invite=node("button","invite","Inviter des amis");invite.type="button";invite.onclick=()=>window.pharmedShare?.();parts.push(invite);box_.replaceChildren(...parts)}
 async function load(box_){const who=email,key="pharmed-rank";
  if(seen?.who!==who){seen=null;at=0;try{const s=JSON.parse(localStorage.getItem(key));if(s?.who===who)seen=s}catch{}}
  if(seen&&seen.data.month!==thisMonth()){seen=null;at=0}

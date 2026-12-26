@@ -1,6 +1,6 @@
 /* Interactions médicamenteuses : Thésaurus ANSM, septembre 2023 (ddi.json) */
 (()=>{
-const LV=[null,["Contre-indication","#D93025","⛔"],["Association déconseillée","#E8710A","⚠️"],["Précaution d'emploi","#B58900","👁️"],["À prendre en compte","#6B7280","ℹ️"]];
+const LV=[null,["Contre-indication","#D93025","ban"],["Association déconseillée","#E8710A","alert"],["Précaution d'emploi","#B58900","eye"],["À prendre en compte","#6B7280","ℹ️"]];
 const SOURCE="Source : Thésaurus des interactions, ANSM (France), septembre 2023, qui n'est plus mis à jour. Ce n'est pas un document officiel algérien. Vérifiez toujours le RCP.";
 let D=null,loading=null;
 const load=()=>loading||=fetch("ddi.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>(D=j)).catch(e=>{loading=null;throw e});
@@ -30,7 +30,7 @@ function section(m){const box=h("section",{class:"dd"},h("h3",{class:"dd-title"}
   if(n)body.push(h("p",{class:"warn"},n));
   if(!list.length&&!n)body.push(h("p",{class:"muted"},"Aucune interaction répertoriée dans le Thésaurus."));
   if(list.length){body.push(h("div",{class:"dd-actions"},h("button",{type:"button",onclick:()=>{rx.add(m);P().show("ddi")}},"＋ Vérifier une ordonnance"),list.some(e=>e.best<3)?h("button",{type:"button",onclick:()=>onMap(m)},"Voir sur la carte"):null));
-   for(let l=1;l<5;l++){const g=list.filter(e=>e.best===l);if(!g.length)continue;const det=h("details",{class:"dd-group",style:`--l:${LV[l][1]}`},h("summary",{},h("span",{"aria-hidden":"true"},LV[l][2]),h("b",{},LV[l][0]),h("i",{},String(g.length))),...g.map(e=>partnerNode(e,m)));det.open=l===1;body.push(det)}}
+   for(let l=1;l<5;l++){const g=list.filter(e=>e.best===l);if(!g.length)continue;const det=h("details",{class:"dd-group",style:`--l:${LV[l][1]}`},h("summary",{},h("span",{"aria-hidden":"true"},window.ic(LV[l][2],18)),h("b",{},LV[l][0]),h("i",{},String(g.length))),...g.map(e=>partnerNode(e,m)));det.open=l===1;body.push(det)}}
   body.push(source());box.replaceChildren(...body.filter(Boolean))}).catch(()=>box.replaceChildren(h("p",{class:"warn"},"Les interactions n'ont pas pu être chargées.")));
  return box}
 /* carte : entourer les médicaments à éviter */

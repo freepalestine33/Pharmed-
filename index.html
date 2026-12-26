@@ -139,7 +139,7 @@ select#sg,select#ss{border:0;background:var(--soft);border-radius:12px;font-weig
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:16px}.day{display:grid;grid-template-rows:44px auto;justify-items:center;align-items:end;gap:4px}.day i{width:10px;border-radius:9px;background:var(--soft)}.day i.some{background:color-mix(in srgb,var(--acc) 50%,var(--soft))}.day i.full{background:var(--acc)}.day small{color:var(--mut);font-size:11px}.day.now small{color:var(--acc);font-weight:700}
 .levels{display:flex;gap:2px;height:10px;border-radius:9px;overflow:hidden;margin-top:6px}.lv0{background:var(--soft)}.lv1{background:#FF9F0A}.lv2{background:#FFD60A}.lv3{background:var(--ok)}
 .legend-lv{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut)}.legend-lv i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mode{display:grid;gap:3px;text-align:left;border:0;border-radius:22px;background:var(--card);box-shadow:var(--shadow);padding:18px}.mode span{font-size:28px}.mode b{font-size:18px}.mode small{color:var(--mut);font-size:12px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mode{display:grid;gap:3px;text-align:left;border:0;border-radius:22px;background:var(--card);box-shadow:var(--shadow);padding:18px}.mode span{font-size:28px;color:var(--acc)}.mode b{font-size:18px}.mode small{color:var(--mut);font-size:12px}
 .run-top{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;text-align:center;color:var(--mut);font-weight:500}.round{width:36px;height:36px;border-radius:50%;border:0;background:var(--soft);padding:0}
 .streak{background:var(--soft);border-radius:99px;padding:5px 12px;font-weight:700;color:var(--fg)}.streak.hot{background:#FFEDD5;color:#C2410C;animation:pop .35s}
 .segs{display:flex;gap:4px}.segs i{flex:1;height:6px;border-radius:9px;background:var(--soft);transition:background .3s}.segs .cur{background:color-mix(in srgb,var(--acc) 45%,var(--soft))}.segs .ok{background:var(--ok)}.segs .ko{background:var(--ko)}
@@ -187,7 +187,7 @@ body:has(#v-map:not([hidden])):has(#fiche.tall:not([hidden])):not(.fiche-hidden)
 <div class="top"><h1>Pharmed</h1><div class="seg"><button data-v="map" aria-pressed="true">Carte</button><button data-v="train" aria-pressed="false">Mémoriser</button><button data-v="todo" aria-pressed="false">À faire</button><button data-v="ddi" aria-pressed="false">Interactions</button></div>
 <button class="panel-hide" id="hide-header" type="button" aria-label="Masquer l’en-tête" title="Balayer vers le haut pour masquer">↑</button>
 <button class="icon" id="theme" aria-label="Basculer le mode sombre"><svg class="ic i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="ic i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.500 17.5 5 19"/></svg></button></div>
-<div class="tools"><label class="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="DCI ou générique" aria-label="Rechercher une DCI ou un générique" autocomplete="off"></label><button id="brand-mode" type="button" role="switch" aria-checked="false" aria-label="Afficher les génériques sur la carte" title="Afficher jusqu'à deux génériques par DCI ; ouvrez la fiche pour la liste complète"><span class="switch-track" aria-hidden="true"><i></i></span>Génériques</button><select id="ci" aria-label="Signaler les contre-indications sur la carte"><option value="">⚠ Alertes</option></select></div>
+<div class="tools"><label class="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="DCI ou générique" aria-label="Rechercher une DCI ou un générique" autocomplete="off"></label><button id="brand-mode" type="button" role="switch" aria-checked="false" aria-label="Afficher les génériques sur la carte" title="Afficher jusqu'à deux génériques par DCI ; ouvrez la fiche pour la liste complète"><span class="switch-track" aria-hidden="true"><i></i></span>Génériques</button><select id="ci" aria-label="Signaler les contre-indications sur la carte"><option value="">Alertes</option></select></div>
 <div id="res" hidden></div>
 </header>
 <main id="v-map">
@@ -207,7 +207,11 @@ body:has(#v-map:not([hidden])):has(#fiche.tall:not([hidden])):not(.fiche-hidden)
 <script src="visuals.js"></script>
 <script src="classes.js"></script>
 <script src="ddi.js"></script>
+<script src="icons.js"></script>
 <script src="dose.js"></script>
+<script src="prix.js"></script>
+<script src="partage.js"></script>
+<script src="duel.js"></script>
 <script>
 try{const t=localStorage.getItem("pharmed-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 const $=s=>document.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n==="on"?e.addEventListener("click",v):e.setAttribute(n,v);e.append(...k.filter(x=>x!=null));return e};
@@ -221,7 +225,7 @@ function start(D){addCourseDrugs(D);
 const G=D.g.map(([name,c],i)=>({i,name,c})),S=D.s.map(([g,name,chain],i)=>({i,G:G[g],name,chain,m:[]}));
 const drugs=D.d.map(([name,s,forms,loc,n,w,alias=[],flags=[]])=>{const brands=[...new Map(forms.flatMap(f=>f[1].map(b=>b[0])).map(b=>[norm(b),b])).values()];const m={name,S:S[s],G:S[s].G,forms,loc,n,w,alias,flags,brands,id:name+"|"+S[s].name,parts:norm(name).split(" + ")};m.hay=norm(name+" "+brands.concat(alias).join(" "));S[s].m.push(m);return m});
 let marks=null;
-window.pharmed={drugs,refresh:()=>{if(!T$.querySelector(".run-top"))home();if(!$("#v-todo").hidden)todoHome()},norm,select:x=>select(x),show:v=>{show(v);if(v==="ddi")window.ddi?.open()},mark:x=>{marks=x;if(x){show("map");immersive=false;showHeader();hideFiche();overview()}redraw()}};
+window.pharmed={drugs,systems:()=>G.map((g,i)=>({i,name:g.name,subs:subsOf(g)})).filter(g=>drugs.some(m=>m.G===G[g.i])),questions:(o)=>duelQuestions(o),count:()=>{const d=dayKey(new Date());box.activity=box.activity||{};box.activity[d]=(box.activity[d]||0)+1;save()},refresh:()=>{if(!T$.querySelector(".run-top"))home();if(!$("#v-todo").hidden)todoHome()},norm,select:x=>select(x),show:v=>{show(v);if(v==="ddi")window.ddi?.open()},mark:x=>{marks=x;if(x){show("map");immersive=false;showHeader();hideFiche();overview()}redraw()}};
 /* ---------- disposition ---------- */
 const tree={children:G.map(g=>({g,children:S.filter(s=>s.G===g).flatMap(splitClass).map(s=>({s,children:s.m.map(m=>({m}))}))})).filter(x=>x.children.length)};
 const root=d3.hierarchy(tree).sum(d=>d.m?1:0).sort((a,b)=>b.value-a.value);
@@ -301,7 +305,7 @@ c.on("pointerdown.smooth",()=>{cancelAnimationFrame(wraf);wraf=0;wz=null});
 function neighbours(m){const out=[];for(const x of drugs){if(x===m)continue;const same=x.S===m.S&&m.S.name!=="Autres",sh=x.parts.some(p=>m.parts.includes(p));
   if(same||sh)out.push({m:x,v:same&&sh?1:same?.7:.45,why:same&&sh?"Même classe, molécule commune":same?"Même classe":"Molécule commune · "+x.S.name})}
  return out.sort((a,b)=>b.v-a.v||b.m.n-a.m.n).slice(0,24)}
-function badges(m){return el("div",{},...m.flags.map(f=>el("span",{class:"flag "+f[1]},(f[1]==="ci"?"⛔ ":"⚠ ")+f[0])))}
+function badges(m){return el("div",{},...m.flags.map(f=>el("span",{class:"flag "+f[1]},f[0])))}
 function medicineImageLink(m,brand){return el("a",{class:"brand-image-link",href:`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${brand} ${m.name} médicament boîte`)}`,target:"_blank",rel:"noopener noreferrer",title:`Voir les images de ${brand} (${m.name}) dans Google Images`},"Image")}
 function priorityBrands(m){
  const counts=new Map();
@@ -318,10 +322,10 @@ function priorityBrands(m){
  return ranked.slice(0,count).map(x=>x.name);
 }
 /* ---------- repères visuels de la fiche ---------- */
-const FORMS=[[/inject|perfus/i,"💉","#D9480F"],[/comprim|g[ée]lule/i,"💊","#1C64D1"],[/sachet|poudre/i,"🧂","#B7791F"],[/sirop|buvable/i,"🥄","#8B3FBF"],[/suppos/i,"🔻","#0F766E"],[/pommade|cr[èe]me|gel/i,"🧴","#C2255C"],[/collyre|ophtal|oculaire/i,"👁️","#0B7285"],[/nasal/i,"👃","#2B8A3E"],[/inhal|a[ée]rosol|n[ée]bul/i,"🌬️","#1098AD"],[/ovule|vaginal/i,"🌸","#A61E4D"],[/auricul/i,"👂","#5F3DC4"],[/patch|transderm/i,"🩹","#8D6E63"]];
-function formHead(k,n){const f=FORMS.find(x=>x[0].test(k))||[0,"📦","#5C6B73"];return el("h4",{class:"form-head",style:`--f:${f[2]}`},el("span",{"aria-hidden":"true"},f[1]),k,el("small",{},String(n)))}
-const EFFETS=[[/h[ée]morr|saign|anémie|my[ée]losup|neutrop|agranulo|thrombop/i,"🩸"],[/naus|vomis|diarrh|constip|digest|gastr|ulc|colite|douleurs abdo/i,"🤢"],[/h[ée]pat|foie/i,"🟤"],[/r[ée]nal|n[ée]phro|rein/i,"🫘"],[/tachyc|bradyc|rythme|cardiaq|\bQT\b|hypotension|hypertension|HTA|palpit|œd[èe]me/i,"❤️"],[/somnol|s[ée]dation|fatigue|insomnie/i,"😴"],[/c[ée]phal|vertige|convuls|tremble|neuro|confusion|extrapyr/i,"🧠"],[/[ée]ruption|cutan|peau|toxiderm|photosens|prurit|urticaire|s[ée]cheresse/i,"🖐️"],[/allerg|anaphyl/i,"🚨"],[/toux|respir|broncho|pneumo/i,"🫁"],[/hypoglyc|glyc|poids|lipid|kali|natr/i,"⚖️"],[/infection|candidose|mycose/i,"🦠"],[/muscul|myalg|rhabdo|tendin|os/i,"🦴"],[/vision|ocul|visuel/i,"👁️"],[/ou[ïi]e|oto|audit/i,"👂"],[/t[ée]ratog|grossesse/i,"🤰"],[/d[ée]pend|humeur|d[ée]press/i,"💭"]];
-function decorateEffets(nodes){for(const n of nodes){if(n.tagName==="H3")n.className="effets-title";if(n.tagName==="UL")for(const li of n.children){const t=li.textContent,e=EFFETS.find(x=>x[0].test(t));li.replaceChildren(el("span",{"aria-hidden":"true"},e?e[1]:"⚠️"),el("span",{},t))}}return nodes}
+const FORMS=[[/inject|perfus/i,"syringe","#D9480F"],[/comprim|g[ée]lule/i,"pill","#1C64D1"],[/sachet|poudre/i,"sachet","#B7791F"],[/sirop|buvable/i,"drop","#8B3FBF"],[/suppos/i,"drop","#0F766E"],[/pommade|cr[èe]me|gel/i,"tube","#C2255C"],[/collyre|ophtal|oculaire/i,"eye","#0B7285"],[/nasal/i,"wind","#2B8A3E"],[/inhal|a[ée]rosol|n[ée]bul/i,"wind","#1098AD"],[/ovule|vaginal/i,"drop","#A61E4D"],[/auricul/i,"ear","#5F3DC4"],[/patch|transderm/i,"box","#8D6E63"]];
+function formHead(k,n){const f=FORMS.find(x=>x[0].test(k))||[0,"box","#5C6B73"];return el("h4",{class:"form-head",style:`--f:${f[2]}`},el("span",{"aria-hidden":"true"},window.ic(f[1],18)),k,el("small",{},String(n)))}
+const EFFETS=[[/h[ée]morr|saign|anémie|my[ée]losup|neutrop|agranulo|thrombop/i,"drop"],[/naus|vomis|diarrh|constip|digest|gastr|ulc|colite|douleurs abdo/i,"activity"],[/h[ée]pat|foie/i,"activity"],[/r[ée]nal|n[ée]phro|rein/i,"drop"],[/tachyc|bradyc|rythme|cardiaq|\bQT\b|hypotension|hypertension|HTA|palpit|œd[èe]me/i,"heart"],[/somnol|s[ée]dation|fatigue|insomnie/i,"moon"],[/c[ée]phal|vertige|convuls|tremble|neuro|confusion|extrapyr/i,"activity"],[/[ée]ruption|cutan|peau|toxiderm|photosens|prurit|urticaire|s[ée]cheresse/i,"layers"],[/allerg|anaphyl/i,"alert"],[/toux|respir|broncho|pneumo/i,"wind"],[/hypoglyc|glyc|poids|lipid|kali|natr/i,"chart"],[/infection|candidose|mycose/i,"bug"],[/muscul|myalg|rhabdo|tendin|os/i,"bone"],[/vision|ocul|visuel/i,"eye"],[/ou[ïi]e|oto|audit/i,"ear"],[/t[ée]ratog|grossesse/i,"baby"],[/d[ée]pend|humeur|d[ée]press/i,"chat"]];
+function decorateEffets(nodes){for(const n of nodes){if(n.tagName==="H3")n.className="effets-title";if(n.tagName==="UL")for(const li of n.children){const t=li.textContent,e=EFFETS.find(x=>x[0].test(t));li.replaceChildren(el("span",{"aria-hidden":"true"},window.ic(e?e[1]:"alert",17)),el("span",{},t))}}return nodes}
 function hideHeader(){document.body.classList.add("header-hidden")}
 function showHeader(){document.body.classList.remove("header-hidden")}
 function hideFiche(){document.body.classList.add("fiche-hidden")}
@@ -331,9 +335,10 @@ function select(m,fromMap=false){const zoomed=!$("#v-map").hidden&&T.k>1.4,cl=do
  f.replaceChildren(...[
   el("div",{class:"sheet"},el("span",{class:"crumb"},el("span",{},el("b",{},m.name),el("small",{},m.G.name+" · "+m.S.name))),el("button",{on:e=>{e.target.textContent=f.classList.toggle("tall")?"Réduire":"Agrandir"}},"Agrandir"),el("button",{class:"panel-hide","aria-label":"Masquer la fiche","title":"Balayer vers le bas pour masquer",on:hideFiche},"↓"),el("button",{"aria-label":"Terminer la sélection",title:"Terminer ce médicament et retirer ses liens",on:close},"✕")),
   el("h2",{},m.name),
+  window.fiche?el("button",{class:"btn fiche-share",on:()=>window.fiche.open(m)},window.ic("share",16),"Partager la fiche"):null,
   ...classSection(m),
   window.indications?.(m),
-  badges(m),window.dose?.section(m),...m.flags.map(f=>el("p",{},el("b",{},(f[1]==="ci"?"⛔ ":"⚠ ")+f[0]+" : "),f[2])),
+  badges(m),window.dose?.section(m),...m.flags.map(f=>el("p",{},el("b",{},f[0]+" : "),f[2])),
   priorityBrands(m).length?el("p",{class:"priority-legend"},"★ Marques à retenir en priorité en Algérie."):null,
   ...visualSection(m,S),
   ...decorateEffets(effetsSection(m)),
@@ -342,10 +347,11 @@ function select(m,fromMap=false){const zoomed=!$("#v-map").hidden&&T.k>1.4,cl=do
   m.w?el("p",{class:"warn"},m.w):null,
   m.S.chain.length?el("h3",{},"Comment ça marche (classe)"):null,m.S.chain.length?el("ol",{class:"chain"},...m.S.chain.map(t=>el("li",{},t))):null,
   window.ddi?.section(m),
+  window.pharmedPrix?.section(m),
   near.length?el("h3",{},"Fonctionne comme lui"):null,
-  ...near.map(x=>el("button",{class:"nb",style:`--c:${x.m.G.c};--w:${x.v*100}%`,on:()=>select(x.m)},el("span",{},(x.m.flags.some(f=>f[0]==="Grossesse"&&f[1]==="ci")?"⛔ ":"")+x.m.name,el("small",{},x.why)),el("i"))),
+  ...near.map(x=>el("button",{class:"nb",style:`--c:${x.m.G.c};--w:${x.v*100}%`,on:()=>select(x.m)},el("span",{},(x.m.flags.some(f=>f[0]==="Grossesse"&&f[1]==="ci")?"CI grossesse · ":"")+x.m.name,el("small",{},x.why)),el("i"))),
   ...m.forms.flatMap(([k,bs])=>[formHead(k,bs.length),...bs.map(([b,dz])=>el("p",{class:"br"},el("b",{class:priorityBrands(m).includes(b)?"priority-brand":""},b),medicineImageLink(m,b),el("span",{class:"brand-dose"},dz||"")))]),
-  window.pharmedReport?el("button",{class:"btn wide",style:"margin-top:14px",on:()=>window.pharmedReport(m.name)},"⚠ Signaler une erreur sur cette fiche"):null].filter(Boolean));
+  window.pharmedReport?el("button",{class:"btn wide",style:"margin-top:14px",on:()=>window.pharmedReport(m.name)},"Signaler une erreur sur cette fiche"):null].filter(Boolean));
  swipeToHide(f.firstElementChild,"down",hideFiche);
  f.onscroll=()=>f.classList.toggle("named",f.querySelector("h2").getBoundingClientRect().bottom<f.firstElementChild.getBoundingClientRect().bottom);
  f.scrollTop=0;f.classList.remove("named");
@@ -403,25 +409,25 @@ function personalSummary(earned,total){const todayCount=box.activity?.[dayKey(ne
  const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);const n=box.activity?.[dayKey(d)]||0;return el("span",{class:"day"+(i===6?" now":""),title:`${n} bonnes réponses`},el("i",{style:`height:${Math.max(n?14:5,Math.min(100,n/goal*100))}%`,class:n>=goal?"full":n?"some":""}),el("small",{},"DLMMJVS"[d.getDay()]))});
  return el("section",{class:"personal","aria-label":"Votre progression"},
   el("div",{class:"hero"},ring(Math.min(100,percent(todayCount,goal)),String(todayCount),`sur ${goal}`),
-   el("div",{},el("b",{class:"big"},st?`🔥 ${st} jour${st>1?"s":""}`:"Commencez aujourd'hui"),el("p",{class:"muted"},todayCount>=goal?"Objectif du jour atteint.":`Encore ${goal-todayCount} bonne${goal-todayCount>1?"s":""} réponse${goal-todayCount>1?"s":""} pour l'objectif.`),el("p",{class:"muted"},`${earned} / ${total} DCI acquises`))),
+   el("div",{},el("b",{class:"big"},st?`${st} jour${st>1?"s":""}`:"Commencez aujourd'hui"),el("p",{class:"muted"},todayCount>=goal?"Objectif du jour atteint.":`Encore ${goal-todayCount} bonne${goal-todayCount>1?"s":""} réponse${goal-todayCount>1?"s":""} pour l'objectif.`),el("p",{class:"muted"},`${earned} / ${total} DCI acquises`))),
   el("div",{class:"week"},...days))}
 function home(){cur=null;const g=el("select",{"aria-label":"Système",id:"sg"},...G.map(x=>el("option",{value:x.i},x.name))),s=el("select",{"aria-label":"Sous-classe",id:"ss"},el("option",{value:-1},"Toutes les sous-classes"),...S.filter(x=>x.G.i===gi).map(x=>el("option",{value:x.i},`${x.name} (${x.m.length})`)));
  g.value=gi;s.value=si;g.onchange=()=>{gi=+g.value;si=-1;home()};s.onchange=()=>{si=+s.value;home()};
  const l=pool(),lv=[0,1,2,3].map(k=>l.filter(m=>Math.min(3,box[m.id]||0)===k).length),names=["À découvrir","En cours","Presque","Acquis"];
- const mode=(t,d,icon,on)=>el("button",{class:"mode",on},el("span",{"aria-hidden":"true"},icon),el("b",{},t),el("small",{},d));
+ const mode=(t,d,icon,on)=>el("button",{class:"mode",on},el("span",{"aria-hidden":"true"},window.ic(icon,26)),el("b",{},t),el("small",{},d));
  T$.replaceChildren(...[personalSummary(drugs.filter(m=>(box[m.id]||0)>=3).length,drugs.length),window.classement?.()].filter(Boolean),
   el("section",{class:"panel"},g,s,
    el("div",{class:"levels",role:"img","aria-label":lv.map((n,i)=>`${names[i]} ${n}`).join(", ")},...lv.map((n,i)=>n?el("i",{class:"lv"+i,style:`flex:${n}`}):null)),
    el("div",{class:"legend-lv"},...lv.map((n,i)=>el("span",{},el("i",{class:"lv"+i}),`${names[i]} ${n}`)))),
-  el("div",{class:"modes"},mode("Cartes","Retourner et s'auto-évaluer","🗂️",()=>cards()),mode("QCM","Quatre choix, réponse immédiate","✅",()=>quiz()),mode("Interactions","Peut-on les associer ?","⚠️",()=>ddiQuiz())),
+  el("div",{class:"modes"},mode("Cartes","Retourner et s'auto-évaluer","cards",()=>cards()),mode("QCM","Quatre choix, réponse immédiate","quiz",()=>quiz()),mode("Interactions","Peut-on les associer ?","link",()=>ddiQuiz()),mode("Compétition","Défiez vos amis en direct","trophy",()=>window.duel?.open())),
   el("p",{class:"muted center"},"Une DCI est acquise après 3 bonnes réponses d'affilée."))}
 let run=null,cur=null,placed=false; // cur = série en cours
 const startRun=n=>run={res:Array(n).fill(null),streak:0,best:0,gained:[],missed:[]};
 const answer=(m,ok,i)=>{const before=box[m.id]||0;grade(m,ok);run.res[i]=!!ok;run.streak=ok?run.streak+1:0;run.best=Math.max(run.best,run.streak);if(!ok)run.missed.push(m);else if(before<3&&box[m.id]>=3)run.gained.push(m)};
 const segs=i=>el("div",{class:"segs",role:"progressbar","aria-valuemin":"0","aria-valuemax":String(run.res.length),"aria-valuenow":String(run.res.filter(x=>x!==null).length)},...run.res.map((r,j)=>el("i",{class:r===true?"ok":r===false?"ko":j===i?"cur":""})));
-const frame=(i,n,...k)=>{const top=el("div",{class:"run-top"},el("button",{class:"round","aria-label":"Quitter la série",on:home},"✕"),el("span",{},`Question ${i+1} sur ${n}`),el("span",{class:"streak"+(run.streak>1?" hot":"")},run.streak>1?`🔥 ${run.streak}`:`✓ ${run.res.filter(x=>x).length}`));
+const frame=(i,n,...k)=>{const top=el("div",{class:"run-top"},el("button",{class:"round","aria-label":"Quitter la série",on:home},"✕"),el("span",{},`Question ${i+1} sur ${n}`),el("span",{class:"streak"+(run.streak>1?" hot":"")},run.streak>1?`Série ${run.streak}`:`Justes ${run.res.filter(x=>x).length}`));
  T$.replaceChildren(top,segs(i),el("div",{class:"slide"},...k));$("#v-train").scrollTop=0};
-const refresh=i=>{const old=T$.querySelector(".segs"),st=T$.querySelector(".streak");old.replaceWith(segs(i));st.className="streak"+(run.streak>1?" hot":"");st.textContent=run.streak>1?`🔥 ${run.streak}`:`✓ ${run.res.filter(x=>x).length}`};
+const refresh=i=>{const old=T$.querySelector(".segs"),st=T$.querySelector(".streak");old.replaceWith(segs(i));st.className="streak"+(run.streak>1?" hot":"");st.textContent=run.streak>1?`Série ${run.streak}`:`Justes ${run.res.filter(x=>x).length}`};
 const end=(ok,n,again)=>{cur=null;const p=percent(ok,n),msg=p===100?"Sans faute !":p>=70?"Très bien !":p>=40?"Ça progresse.":"On recommence, ça va rentrer.";
  T$.replaceChildren(el("div",{class:"slide result"},ring(p,`${ok}/${n}`,"réussites"),el("h2",{},msg),
   el("div",{class:"tiles"},...[[run.best,"meilleure série"],[run.gained.length,"nouvelles DCI acquises"],[run.missed.length,"à revoir"]].map(([v,t])=>el("div",{},el("b",{},String(v)),el("small",{},t)))),
@@ -442,6 +448,24 @@ function cards(target=null,from=null){const l=from?from.list:target?[target]:que
 const mg=v=>String(Math.round(v*100)/100).replace(".",",")+" mg";
 const sharesMol=(x,list)=>x.parts.some(p=>list.some(y=>y.parts.includes(p)));
 const pick3=(a,near,far)=>{const u=[...new Set(shuf(near))].filter(x=>x!==a);if(u.length<3)u.push(...[...new Set(shuf(far))].filter(x=>x!==a&&!u.includes(x)));return u.slice(0,3)};
+function subsOf(g){const mine=drugs.filter(m=>m.G===g),out=[];
+ for(const s of new Set(mine.map(m=>m.S))){if(/^autres/i.test(s.name))continue;out.push({v:"s:"+s.i,name:s.name});const types=[...new Set(mine.filter(m=>m.S===s).map(subClass))].filter(Boolean);if(types.length>1)for(const t of types)out.push({v:"t:"+t,name:s.name+" · "+t})}
+ return out}
+/* o : {system, sub, n, types:["qcm","marque","classe","vf"]} */
+function duelQuestions(o){let list=drugs.filter(m=>(o.system===""||m.G===G[o.system])&&(!o.sub||(o.sub.startsWith("s:")?m.S.i===+o.sub.slice(2):subClass(m)===o.sub.slice(2)))&&!courseStatus(m));
+ const known=list.filter(m=>brandsOf(m).length),out=[],seen=new Set();
+ const wrong=(m,f)=>{const near=shuf(drugs.filter(x=>x.G===m.G&&x!==m&&!sharesMol(x,[m]))),far=shuf(drugs.filter(x=>x!==m&&!sharesMol(x,[m])));return pick3(f(m),near.map(f),far.map(f))};
+ const brand=m=>{const p=priorityBrands(m).filter(b=>brandsOf(m).includes(b));return shuf(p.length?p:brandsOf(m))[0]};
+ const make={
+  qcm:m=>known.includes(m)?{k:"Quelle est la DCI ?",s:brand(m),a:m.name,others:wrong(m,x=>x.name)}:null,
+  marque:m=>{if(!known.includes(m))return null;const a=brand(m),pool=drugs.filter(x=>x.G===m.G&&x!==m&&!sharesMol(x,[m])).flatMap(brandsOf);return{k:"Laquelle de ces marques contient :",s:m.name,a,others:pick3(a,pool,drugs.filter(x=>x!==m&&!sharesMol(x,[m])).flatMap(brandsOf))}},
+  classe:m=>{const q=shuf(corticoQuestions(m).concat(classQuestions(m)))[0];return{k:q.kind,s:q.subject,a:q.a,others:q.others}},
+  vf:m=>{if(/^autres/i.test(m.S.name))return null;const truth=Math.random()<.5,other=shuf([...new Set(drugs.filter(x=>x.G===m.G).map(x=>x.S.name))].filter(x=>x!==m.S.name&&!/^autres/i.test(x)))[0];if(!truth&&!other)return null;return{k:"Vrai ou faux ?",s:`${m.name} appartient à la classe : ${truth?m.S.name:other}`,opts:["Vrai","Faux"],a:truth?"Vrai":"Faux"}}};
+ const types=o.types.filter(t=>make[t]);
+ for(let round=0;round<6&&out.length<o.n&&list.length;round++)for(const m of shuf(list)){if(out.length>=o.n)break;
+  for(const t of shuf(types)){const q=make[t](m);if(!q)continue;const key=q.k+q.s+q.a;if(seen.has(key))continue;
+   const opts=q.opts||shuf([q.a,...[...new Set(q.others)].filter(x=>x!==q.a).slice(0,3)]);if(opts.length<2)continue;seen.add(key);out.push({k:q.k,s:q.s,o:opts,a:opts.indexOf(q.a)});break}}
+ return out}
 function corticoQuestions(m){const c=cortico(m);if(!c)return[];
  const all=drugs.filter(x=>cortico(x)),q=(kind,a,pool)=>({kind,subject:m.name,a,others:pick3(a,pool,[])}),out=[];
  if(norm(m.name)!=="prednisone"){ // la question donnerait sa propre réponse

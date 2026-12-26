@@ -5,7 +5,7 @@ const api=async(action,data={})=>{let r,j;try{r=await fetch("/api/compte",{metho
 const fr=n=>n.toLocaleString("fr-FR");
 const ref=()=>window.pharmedRef();
 const roleName=r=>ref().ROLES.find(x=>x[0]===r)?.[2]||"Non renseigné";
-const wilayaName=w=>w?`${String(w).padStart(2,"0")} · ${ref().WILAYAS[w-1]}`:"Non renseignée";
+const wilayaName=(w,p)=>w===99?(p?"Autre · "+p:"Hors d'Algérie"):w?`${String(w).padStart(2,"0")} · ${ref().WILAYAS[w-1]}`:"Non renseignée";
 const DEVICES={telephone:"Téléphone",tablette:"Tablette",ordinateur:"Ordinateur"};
 const ago=t=>{if(!t)return"jamais";const s=(Date.now()-new Date(t))/1000;return s<420?"en ligne":s<3600?`il y a ${Math.round(s/60)} min`:s<86400?`il y a ${Math.round(s/3600)} h`:`il y a ${Math.round(s/86400)} j`};
 
@@ -42,7 +42,7 @@ const count=(list,key)=>Object.entries(list.reduce((o,u)=>{const k=key(u);if(k)o
 
 function csv(users){const safe=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
  const rows=[["Nom","E-mail","Profil","Précision","Wilaya","Inscrit le","Dernière visite","Jours de visite","Réponses justes","Appareil"],
-  ...users.map(u=>[u.name,u.email,roleName(u.role),u.detail,wilayaName(u.wilaya),u.joined,u.last_seen||"",u.days,u.answers,DEVICES[u.device]||""])];
+  ...users.map(u=>[u.name,u.email,roleName(u.role),u.detail,wilayaName(u.wilaya,u.place),u.joined,u.last_seen||"",u.days,u.answers,DEVICES[u.device]||""])];
  const a=h("a",{href:URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(safe).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})),download:`pharmed-utilisateurs-${new Date().toISOString().slice(0,10)}.csv`});
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 
@@ -62,7 +62,7 @@ function drawMessages(err){if(!msgs){msgBox.replaceChildren(card("Messages des u
  const open=msgs.filter(r=>!r.done),list=showDone?msgs:open;
  const item=r=>h("div",{class:"ad-msg"+(r.done?" done":"")},h("div",{class:"ad-tags"},h("b",{},KINDS[r.kind]||r.kind),r.context?h("span",{},r.context):null),h("p",{},r.message),
   h("small",{},`${r.name} · ${r.email} · ${new Date(r.created_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`),
-  h("div",{class:"ad-acts"},h("button",{class:"ad-btn",type:"button",onclick:async e=>{e.target.disabled=true;try{await api("reportDone",{id:r.id,done:!r.done});r.done=!r.done;drawMessages();loadLive()}catch(x){e.target.disabled=false;drawMessages(x.message)}}},r.done?"Rouvrir":"✓ Marquer traité"),
+  h("div",{class:"ad-acts"},h("button",{class:"ad-btn",type:"button",onclick:async e=>{e.target.disabled=true;try{await api("reportDone",{id:r.id,done:!r.done});r.done=!r.done;drawMessages();loadLive()}catch(x){e.target.disabled=false;drawMessages(x.message)}}},r.done?"Rouvrir":"Marquer traité"),
    h("a",{class:"ad-btn",href:`mailto:${encodeURIComponent(r.email).replace("%40","@")}?subject=${encodeURIComponent("Pharmed : votre message")}`},"Répondre")));
  msgBox.replaceChildren(card(`Messages des utilisateurs · ${open.length} à traiter`,"",err?h("p",{class:"ad-empty"},err):null,
   ...(list.length?list.map(item):[h("p",{class:"ad-empty"},"Aucun message à traiter.")]),
@@ -71,7 +71,7 @@ async function loadMessages(){try{msgs=(await api("reports")).list;drawMessages(
 function drawLive(err){if(err&&!live){liveBox.replaceChildren(card(null,"",h("p",{class:"ad-empty"},err)));return}
  const l=live;liveBox.replaceChildren(
   kpi(fr(l.online),"en ligne maintenant","7 dernières minutes","ad-live"),kpi(fr(l.active_today),"actifs aujourd'hui"),kpi(fr(l.users),"inscrits au total"),kpi(fr(l.new_today),"nouveaux aujourd'hui"),
-  card("Qui est en ligne","",...(l.list.length?l.list.map(u=>h("div",{class:"ad-user"},h("div",{},h("b",{},u.name),h("span",{},`${roleName(u.role)} · ${wilayaName(u.wilaya)}`)),h("div",{class:"r"},h("span",{},DEVICES[u.device]||""),h("span",{},ago(u.last_seen))))):[h("p",{class:"ad-empty"},"Personne pour le moment.")]),
+  card("Qui est en ligne","",...(l.list.length?l.list.map(u=>h("div",{class:"ad-user"},h("div",{},h("b",{},u.name),h("span",{},`${roleName(u.role)} · ${wilayaName(u.wilaya,u.place)}`)),h("div",{class:"r"},h("span",{},DEVICES[u.device]||""),h("span",{},ago(u.last_seen))))):[h("p",{class:"ad-empty"},"Personne pour le moment.")]),
    h("p",{class:"ad-empty"},err||`Actualisé à ${new Date(l.at).toLocaleTimeString("fr-FR")}, toutes les 5 minutes, ou avec « Actualiser ».`)))}
 function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T12:00:00Z");
  const days=[...Array(30)].map((_,i)=>{const d=new Date(base-(29-i)*86400000);return{key:d.toISOString().slice(0,10),label:d.toLocaleDateString("fr-FR",{day:"numeric",month:"short",timeZone:"UTC"})}});
@@ -83,7 +83,7 @@ function drawStats(){const s=stats,U=s.users,n=U.length,base=new Date(s.today+"T
  const todayRow=s.daily.find(d=>d.day===s.today);
  const q=h("input",{class:"ad-search",type:"search",placeholder:"Chercher un nom, un e-mail, une wilaya…"}),list=h("div");
  const people=()=>{const f=q.value.trim().toLowerCase(),m=U.filter(u=>!f||[u.name,u.email,roleName(u.role),wilayaName(u.wilaya),u.detail].join(" ").toLowerCase().includes(f));
-  list.replaceChildren(...m.slice(0,50).map(u=>h("div",{class:"ad-user"},h("div",{},h("b",{},u.name),h("span",{},u.email),h("span",{},`${roleName(u.role)}${u.detail?" ("+u.detail+")":""} · ${wilayaName(u.wilaya)}`)),h("div",{class:"r"},h("span",{},ago(u.last_seen)),h("span",{},`${fr(u.answers)} réponses justes`),h("span",{},`inscrit le ${new Date(u.joined+"T12:00:00").toLocaleDateString("fr-FR")}`),h("button",{class:"ad-btn ad-reset",type:"button",onclick:e=>reset(u,e.target)},"Mot de passe oublié")))),
+  list.replaceChildren(...m.slice(0,50).map(u=>h("div",{class:"ad-user"},h("div",{},h("b",{},u.name),h("span",{},u.email),h("span",{},`${roleName(u.role)}${u.detail?" ("+u.detail+")":""} · ${wilayaName(u.wilaya,u.place)}`)),h("div",{class:"r"},h("span",{},ago(u.last_seen)),h("span",{},`${fr(u.answers)} réponses justes`),h("span",{},`inscrit le ${new Date(u.joined+"T12:00:00").toLocaleDateString("fr-FR")}`),h("button",{class:"ad-btn ad-reset",type:"button",onclick:e=>reset(u,e.target)},"Mot de passe oublié")))),
    h("p",{class:"ad-empty"},m.length>50?`50 affichés sur ${fr(m.length)}. Cherchez, ou exportez la liste.`:`${fr(m.length)} utilisateur${m.length>1?"s":""}.`))};
  q.addEventListener("input",people);people();
  statBox.replaceChildren(

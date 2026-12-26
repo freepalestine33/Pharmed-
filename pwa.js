@@ -5,7 +5,7 @@ const flag=v=>{try{if(v===undefined)return localStorage.getItem("pharmed-install
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt=e;flag(false)}); // proposé = pas (ou plus) installée
-addEventListener("appinstalled",()=>{prompt=null;flag(true);say("✓ Pharmed est installée sur votre appareil",null,6000,true)});
+addEventListener("appinstalled",()=>{prompt=null;flag(true);say("Pharmed est installée sur votre appareil",null,6000,true)});
 window.pharmedApp={
  installed:()=>standalone||flag(),
  ready:()=>ready,
@@ -27,12 +27,12 @@ if(!navigator.onLine)offline();
 /* partager : la feuille de partage de l'appareil, sinon le lien est copié */
 window.pharmedShare=async()=>{const url=location.origin+"/",text="Pharmed : les médicaments d'Algérie en carte, QCM et flashcards. Viens me défier au classement du mois !";
  if(navigator.share){try{await navigator.share({title:"Pharmed",text,url});return}catch(e){if(e.name==="AbortError")return}}
- try{await navigator.clipboard.writeText(`${text} ${url}`);say("✓ Lien copié, collez-le à vos amis",null,5000,true)}catch{prompt("Copiez ce lien :",url)}};
+ try{await navigator.clipboard.writeText(`${text} ${url}`);say("Lien copié, collez-le à vos amis",null,5000,true)}catch{prompt("Copiez ce lien :",url)}};
 
 if(!("serviceWorker"in navigator))return;
 navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="nouvelle-version")say("Nouvelle version disponible",["Actualiser",()=>location.reload()])});
 navigator.serviceWorker.register("sw.js").catch(()=>{});
 navigator.serviceWorker.ready.then(reg=>{ready=true;
- try{if(!localStorage.getItem("pharmed-ready")){localStorage.setItem("pharmed-ready","1");say("✓ Pharmed est prête à fonctionner hors ligne",null,6000,true)}}catch{}navigator.storage?.persist?.();
+ try{if(!localStorage.getItem("pharmed-ready")){localStorage.setItem("pharmed-ready","1");say("Pharmed est prête à fonctionner hors ligne",null,6000,true)}}catch{}navigator.storage?.persist?.();
  if(navigator.serviceWorker.controller)setTimeout(()=>{if(navigator.onLine)reg.active.postMessage("maj")},6000)});
 })();
