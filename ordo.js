@@ -70,7 +70,7 @@ const views={
   ask();return[box]}};
 function render(){const bar=h("div",{class:"or-bar"},h("h2",{},"Rédiger une ordonnance"),h("button",{type:"button",class:"sheet-x","aria-label":"Fermer",onclick:close},window.ic("x",16)));
  const tabs=h("div",{class:"or-tabs",role:"tablist"},...TABS.map(([v,t])=>h("button",{type:"button",role:"tab","aria-selected":String(v===tab),onclick:()=>{tab=v;render()}},t)));
- root.replaceChildren(h("div",{class:"or-wrap"},h("div",{class:"or-head"},bar,tabs),...views[tab](),h("p",{class:"or-src"},"Outil d'apprentissage. Il ne remplace ni vos cours, ni le RCP, ni la réglementation.")));
+ root.replaceChildren(h("div",{class:"or-wrap"},h("div",{class:"or-head"},bar,tabs),h("p",{class:"or-note",role:"note"},window.ic("alert",20),h("span",{},h("b",{},"Contenu réservé"),"Destiné uniquement aux médecins et aux étudiants en médecine et en médecine dentaire.")),...views[tab](),h("p",{class:"or-src"},"Outil d'apprentissage. Il ne remplace ni vos cours, ni le RCP, ni la réglementation.")));
  tabs.querySelector("[aria-selected=true]")?.scrollIntoView({block:"nearest",inline:"nearest"})}
 function open(){if(!allowed())return;if(!root){root=h("div",{id:"ordo",role:"dialog","aria-label":"Rédiger une ordonnance"});document.body.append(root)}tab="demarche";render();root.scrollTop=0}
 window.ordo={open,allowed};
@@ -79,6 +79,7 @@ const css=document.createElement("style");css.textContent=`#ordo{position:fixed;
 .or-wrap{max-width:620px;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom));display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .or-head{position:sticky;top:0;z-index:2;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 0 8px}.or-bar{display:flex;align-items:center;gap:12px}.or-bar h2{flex:1;margin:0;font-size:20px;letter-spacing:-.02em}
 .or-tabs{display:flex;gap:8px;overflow-x:auto;padding-top:12px;scrollbar-width:none}.or-tabs button{flex:none;border:0;border-radius:99px;background:var(--card);color:var(--fg);font:inherit;font-size:14px;font-weight:600;padding:9px 15px;cursor:pointer}.or-tabs [aria-selected=true]{background:var(--acc);color:var(--onacc,#fff)}
+.or-note{display:flex;gap:12px;align-items:flex-start;margin:0;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,#E8890C 45%,transparent);background:color-mix(in srgb,#E8890C 12%,transparent);font-size:14px;line-height:1.4}.or-note svg{flex:none;color:#E8890C}.or-note b{display:block}
 .or-card{background:var(--card);border-radius:18px;padding:16px}.or-card h3{margin:0 0 8px;font-size:17px;color:var(--fg);text-transform:none;letter-spacing:-.01em}.or-card p{margin:0 0 8px}.or-card small{color:var(--mut)}
 .or-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}.or-steps li{display:flex;gap:14px;background:var(--card);border-radius:18px;padding:14px}.or-steps i{width:30px;height:30px;flex:none;border-radius:50%;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc);display:grid;place-items:center;font-style:normal;font-weight:700}.or-steps b{display:block;font-size:16px}.or-steps p{margin:3px 0 0;color:var(--mut);font-size:14.5px;line-height:1.45}
 .or-tool{display:inline-flex;gap:8px;align-items:center;border:0;border-radius:12px;background:var(--card);color:var(--acc);font:inherit;font-weight:600;padding:11px 14px;cursor:pointer}
