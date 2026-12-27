@@ -44,6 +44,10 @@ function db() {
       questions JSONB NOT NULL, start_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
     await sql`CREATE TABLE IF NOT EXISTS duel_players (code TEXT NOT NULL REFERENCES duels(code) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       answers JSONB NOT NULL DEFAULT '{}', points INT NOT NULL DEFAULT 0, joined_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (code, user_id))`;
+    /* chacun avance à son rythme : question en cours, son heure de début, temps total de réponse */
+    await sql`ALTER TABLE duel_players ADD COLUMN IF NOT EXISTS qi INT NOT NULL DEFAULT -1`;
+    await sql`ALTER TABLE duel_players ADD COLUMN IF NOT EXISTS qstart TIMESTAMPTZ`;
+    await sql`ALTER TABLE duel_players ADD COLUMN IF NOT EXISTS ms INT NOT NULL DEFAULT 0`;
     await sql`CREATE TABLE IF NOT EXISTS prices (id SERIAL PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE SET NULL, brand TEXT NOT NULL, dci TEXT NOT NULL,
       dosage TEXT NOT NULL, pack TEXT NOT NULL DEFAULT '', ppa NUMERIC(10,2) NOT NULL, remb BOOLEAN NOT NULL, year INT NOT NULL,
       ok BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
@@ -211,12 +215,6 @@ async function botMessage(update) {
     : `Rejoignez d'abord le canal https://t.me/${CHANNEL.slice(1)} puis retournez dans Pharmed et touchez « J'ai rejoint ».`);
 }
 
-/* compétition : tout le monde suit la même horloge, chaque question a sa fenêtre, suivie de 4 s de correction */
-const REVEAL = 4000;
-function timeline(questions, start) {
-  let t = start;
-  return questions.map(q => { const from = t, to = t + q.t * 1000; t = to + REVEAL; return { from, to }; });
-}
 const duelCode = b => { const c = text(b.code, 8).toUpperCase(); if (!/^[A-Z2-9]{6}$/.test(c)) throw new Refused(400, "Code de 6 caractères attendu."); return c; };
 const findDuel = async code => {
   const [d] = await sql`SELECT code, host, title, questions, extract(epoch FROM start_at) * 1000 AS start, extract(epoch FROM now()) * 1000 AS now
@@ -225,20 +223,24 @@ const findDuel = async code => {
   return { ...d, start: d.start === null ? null : Number(d.start), now: Number(d.now) };
 };
 async function duelView(d, u) {
-  const rows = await sql`SELECT p.user_id, p.answers, p.points, x.name, x.anon, x.ranked, x.tag, x.id
-    FROM duel_players p JOIN users x ON x.id = p.user_id WHERE p.code = ${d.code} ORDER BY p.points DESC, p.joined_at`;
+  const rows = await sql`SELECT p.user_id, p.answers, p.points, p.ms, x.name, x.anon, x.ranked, x.tag, x.id
+    FROM duel_players p JOIN users x ON x.id = p.user_id WHERE p.code = ${d.code} ORDER BY p.joined_at`;
   const me = rows.find(r => r.user_id === u.id);
   if (!me) throw new Refused(403, "Rejoignez d'abord la partie.");
-  const line = d.start === null ? null : timeline(d.questions, d.start);
-  const over = !!line && d.now > line.at(-1).to;
+  const n = d.questions.length;
+  const players = await Promise.all(rows.map(async r => {
+    const list = Object.values(r.answers);
+    return { name: isAnon(r) ? `Anonyme #${(await tagged(r)).tag}` : shortName(r.name), points: r.points, ms: r.ms, me: r.user_id === u.id,
+      answered: list.length, done: list.length >= n, good: list.filter(a => a[1]).length };
+  }));
+  /* à points égaux : celui qui a terminé, puis le plus rapide */
+  players.sort((a, b) => b.points - a.points || b.done - a.done || a.ms - b.ms);
   return {
-    code: d.code, title: d.title, host: d.host === u.id, count: d.questions.length, over,
+    code: d.code, title: d.title, host: d.host === u.id, count: n, over: players.every(p => p.done),
     startsIn: d.start === null ? null : Math.round(d.start - d.now),
-    players: await Promise.all(rows.map(async r => ({ name: isAnon(r) ? `Anonyme #${(await tagged(r)).tag}` : shortName(r.name), points: r.points, me: r.user_id === u.id,
-      good: Object.values(r.answers).filter(a => a[1]).length }))),
-    /* la bonne réponse ne sort qu'après la fenêtre, ou pour une question déjà répondue */
-    questions: line ? d.questions.map((q, i) => ({ k: q.k, s: q.s, o: q.o, t: q.t, mine: me.answers[i]?.[0] ?? null,
-      a: d.now > line[i].to || me.answers[i] ? q.a : null })) : [],
+    players,
+    /* la bonne réponse ne sort que pour une question à laquelle ce joueur a déjà répondu */
+    questions: d.start === null ? [] : d.questions.map((q, i) => ({ k: q.k, s: q.s, o: q.o, t: q.t, answered: !!me.answers[i], mine: me.answers[i]?.[0] ?? null, a: me.answers[i] ? q.a : null })),
   };
 }
 
@@ -265,7 +267,7 @@ const actions = {
     const u = await currentUser(req), d = await findDuel(duelCode(b));
     const [me] = await sql`SELECT 1 AS x FROM duel_players WHERE code = ${d.code} AND user_id = ${u.id}`;
     if (!me) {
-      if (d.start !== null && d.now > timeline(d.questions, d.start).at(-1).to) throw new Refused(409, "Cette partie est terminée.");
+      if (d.start !== null && d.now - d.start > 3600000) throw new Refused(409, "Cette partie a commencé il y a plus d'une heure.");
       const [c] = await sql`SELECT count(*)::int AS n FROM duel_players WHERE code = ${d.code}`;
       if (c.n >= 20) throw new Refused(409, "La partie est complète (20 joueurs).");
       await sql`INSERT INTO duel_players (code, user_id) VALUES (${d.code}, ${u.id}) ON CONFLICT DO NOTHING`;
@@ -282,17 +284,32 @@ const actions = {
     if (!d) throw new Refused(403, "Seul le créateur lance la partie.");
     return duelView(await findDuel(code), u);
   },
+  /* le joueur ouvre sa prochaine question : le serveur note l'heure (un rechargement ne la remet pas à zéro) */
+  async duelQuestion(req, res, b) {
+    const u = await currentUser(req), d = await findDuel(duelCode(b)), i = b.i;
+    if (d.start === null || d.now < d.start - 2000) throw new Refused(409, "La partie n'a pas commencé.");
+    const [me] = await sql`SELECT answers FROM duel_players WHERE code = ${d.code} AND user_id = ${u.id}`;
+    if (!me) throw new Refused(403, "Rejoignez d'abord la partie.");
+    if (i !== Object.keys(me.answers).length || i >= d.questions.length) throw new Refused(409, "Question déjà jouée.");
+    await sql`UPDATE duel_players SET qi = ${i}, qstart = now() WHERE code = ${d.code} AND user_id = ${u.id} AND qi < ${i}`;
+    const [r] = await sql`SELECT extract(epoch FROM (now() - qstart)) * 1000 AS elapsed FROM duel_players WHERE code = ${d.code} AND user_id = ${u.id}`;
+    return { elapsed: Math.max(0, Math.round(Number(r.elapsed))) };
+  },
+  /* choice null : temps écoulé */
   async duelAnswer(req, res, b) {
     const u = await currentUser(req), d = await findDuel(duelCode(b)), i = b.i;
-    if (d.start === null || !Number.isInteger(i) || i < 0 || i >= d.questions.length || !Number.isInteger(b.choice) || b.choice < 0 || b.choice >= d.questions[i].o.length) throw new Refused(400, "Réponse invalide.");
-    const w = timeline(d.questions, d.start)[i];
-    if (d.now < w.from - 1500 || d.now > w.to + 2500) throw new Refused(409, "Trop tard pour cette question.");
-    const good = b.choice === d.questions[i].a;
-    const points = good ? 100 + Math.round(50 * Math.max(0, Math.min(1, (w.to - d.now) / (w.to - w.from)))) : 0;
-    const saved = await sql`UPDATE duel_players SET answers = answers || jsonb_build_object(${String(i)}::text, ${JSON.stringify([b.choice, good])}::jsonb), points = points + ${points}
-      WHERE code = ${d.code} AND user_id = ${u.id} AND NOT answers ? ${String(i)} RETURNING points`;
+    if (!Number.isInteger(i) || i < 0 || i >= d.questions.length || b.choice !== null && (!Number.isInteger(b.choice) || b.choice < 0 || b.choice >= d.questions[i].o.length)) throw new Refused(400, "Réponse invalide.");
+    const [me] = await sql`SELECT qi, extract(epoch FROM (now() - qstart)) * 1000 AS elapsed FROM duel_players WHERE code = ${d.code} AND user_id = ${u.id}`;
+    if (!me || me.qi !== i) throw new Refused(409, "Cette question n'est pas en cours.");
+    const limit = d.questions[i].t * 1000, elapsed = Math.max(0, Number(me.elapsed));
+    const choice = b.choice === null || elapsed > limit + 2500 ? null : b.choice;
+    const good = choice === d.questions[i].a;
+    const points = good ? 100 + Math.round(50 * Math.max(0, Math.min(1, 1 - elapsed / limit))) : 0;
+    const spent = Math.round(choice === null ? limit : Math.min(elapsed, limit));
+    const saved = await sql`UPDATE duel_players SET answers = answers || jsonb_build_object(${String(i)}::text, ${JSON.stringify([choice, good])}::jsonb), points = points + ${points}, ms = ms + ${spent}
+      WHERE code = ${d.code} AND user_id = ${u.id} AND NOT answers ? ${String(i)} RETURNING points, ms`;
     if (!saved.length) throw new Refused(409, "Déjà répondu.");
-    return { good, a: d.questions[i].a, gained: points, total: saved[0].points };
+    return { good, a: d.questions[i].a, late: b.choice !== null && choice === null, gained: points, total: saved[0].points, ms: saved[0].ms };
   },
   /* prix relevés sur les vignettes : proposés par les utilisateurs, publiés après validation */
   async prices() {
