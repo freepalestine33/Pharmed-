@@ -1,6 +1,7 @@
 /* Icônes au trait, dessinées dans la couleur du texte */
 (()=>{
 const P={
+ rx:"M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h5",
  cap:"M2 9l10-5 10 5-10 5z M6 11.5V16c3 2.6 9 2.6 12 0v-4.5 M22 9v6",
  steth:"M5 3v6a5 5 0 0 0 10 0V3 M10 14v2a5 5 0 0 0 10 0v-2 M20 8a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8",
  building:"M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16 M2 21h20 M12 7v6 M9 10h6 M10 21v-4h4v4",

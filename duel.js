@@ -1,7 +1,8 @@
-/* Compétition entre amis : mêmes questions, même chronomètre, classement à la fin.
-   Toute la partie suit une horloge commune : le serveur n'est interrogé qu'à la correction de chaque question. */
+/* Compétition entre amis : mêmes questions, départ ensemble, puis chacun avance à son rythme.
+   Temps limité par question ; classement par points, puis par temps total. */
 (()=>{
-const REVEAL=4000,LETTERS="ABCD";
+const LETTERS="ABCD";
+const clock=ms=>ms<60000?(ms/1000).toFixed(1).replace(".",",")+" s":`${Math.floor(ms/60000)} min ${String(Math.round(ms%60000/1000)%60).padStart(2,"0")} s`;
 const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n.startsWith("on")?e.addEventListener(n.slice(2),v):v===false||v==null?0:e.setAttribute(n,v===true?"":v);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 const api=async(action,data={})=>{let r,j;try{r=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...data})});j=await r.json()}catch{throw Object.assign(new Error("Pas de connexion. La compétition a besoin d'Internet."),{offline:true})}if(!r.ok)throw Object.assign(new Error(j.error||"Erreur."),{status:r.status});return j};
 const store=v=>{try{if(v===undefined)return sessionStorage.getItem("pharmed-duel");v?sessionStorage.setItem("pharmed-duel",v):sessionStorage.removeItem("pharmed-duel")}catch{}return null};
@@ -17,7 +18,7 @@ const cleanCode=v=>String(v||"").toUpperCase().replace(/[^A-Z2-9]/g,"").slice(0,
 function home(error=""){stop();store(null);
  const code=h("input",{class:"du-code-in",maxlength:6,autocapitalize:"characters",autocomplete:"off",placeholder:"CODE","aria-label":"Code de la partie"});
  const msg=h("p",{class:"du-err",role:"alert"},error);
- screen("Compétition",h("p",{class:"du-lead"},"Mêmes questions, même chronomètre. Le plus juste et le plus rapide gagne."),
+ screen("Compétition",h("p",{class:"du-lead"},"Mêmes questions, chacun à son rythme. Le plus juste gagne ; à égalité, le plus rapide."),
   h("button",{type:"button",class:"px-go",onclick:create},"Créer une partie"),
   h("div",{class:"du-card"},h("h3",{},"Rejoindre avec un code"),h("form",{class:"du-join",onsubmit:e=>{e.preventDefault();join(cleanCode(code.value))}},code,h("button",{class:"px-go"},"Rejoindre"))),msg)}
 
@@ -43,7 +44,7 @@ async function join(code){if(code.length!==6)return home("Le code contient 6 car
  try{const t=performance.now(),s=await api("duelJoin",{code});s.lag=(performance.now()-t)/2;enter(s)}catch(x){home(x.message)}}
 const enter=s=>s.startsIn===null?lobby(s):play(s);
 
-const people=(list,scores)=>h("ol",{class:"du-list"},...list.map((p,i)=>h("li",{class:p.me?"me":""},h("i",{},scores?String(i+1):window.ic("user",15)),h("b",{},p.name+(p.me?" (vous)":"")),scores?h("span",{},`${p.points.toLocaleString("fr-FR")} pts`):null)));
+const people=(list,scores)=>h("ol",{class:"du-list"},...list.map((p,i)=>h("li",{class:p.me?"me":""},h("i",{},scores?String(i+1):window.ic("user",15)),h("b",{},p.name+(p.me?" (vous)":"")),scores?h("span",{},p.done?`${p.points.toLocaleString("fr-FR")} pts · ${clock(p.ms)}`:`en cours ${p.answered}/${scores}`):null)));
 
 function lobby(s,since=Date.now()){stop();store(s.code);const mine=token;
  const link=`${location.origin}/?duel=${s.code}`,note=h("p",{class:"px-n",role:"status"});
@@ -62,39 +63,51 @@ function lobby(s,since=Date.now()){stop();store(s.code);const mine=token;
  later(poll,3500)}
 
 function play(state){stop();store(state.code);const mine=token;
- let s=state,begin=performance.now()+s.startsIn-(s.lag||0),shown="",answered={};
- const line=[];let t=0;for(const q of s.questions){line.push({from:t,to:t+q.t*1000});t+=q.t*1000+REVEAL}
- s.questions.forEach((q,i)=>{if(q.mine!==null)answered[i]=q.mine});
- let bar=null,left=null,opts=[],info=null,board=null;
- const standings=()=>h("div",{class:"du-card"},h("h3",{},"Classement"),people(s.players.slice(0,5),true));
- const paint=i=>{const q=s.questions[i],c=answered[i],a=q.a;
-  opts.forEach((b,j)=>{b.disabled=c!==undefined||a!==null;b.className="du-opt"+(a!==null&&j===a?" good":a!==null&&j===c?" bad":c===j?" sel":a!==null?" dim":"")})};
- const answer=async(i,j)=>{if(answered[i]!==undefined||performance.now()-begin>line[i].to)return;answered[i]=j;paint(i);
-  try{const r=await api("duelAnswer",{code:s.code,i,choice:j});if(token!==mine)return;s.questions[i].a=r.a;if(r.good)window.pharmed?.count();paint(i);info.textContent=r.good?`Juste : +${r.gained} points`:"Raté. La bonne réponse est en vert.";info.className="du-info "+(r.good?"ok":"ko")}
-  catch(x){if(token!==mine)return;info.textContent=x.message;info.className="du-info ko";if(x.offline){delete answered[i];paint(i)}}};
- const question=i=>{const q=s.questions[i];bar=h("i");left=h("span",{class:"du-left"});info=h("p",{class:"du-info",role:"status"});board=h("div");
-  opts=q.o.map((o,j)=>h("button",{type:"button",class:"du-opt",onclick:()=>answer(i,j)},h("em",{},LETTERS[j]),h("span",{},o)));
-  screen(`Question ${i+1} / ${s.count}`,h("div",{class:"du-time"},h("div",{class:"du-track"},bar),left),h("div",{class:"du-q"},h("small",{},q.k),h("h3",{},q.s)),...opts,info,board);paint(i)};
- const reveal=async i=>{try{const n=await api("duelState",{code:s.code});if(token!==mine)return;s=n;if(shown!=="r"+i)return;paint(i);board.replaceChildren(standings());
-   if(answered[i]===undefined){info.textContent="Temps écoulé. La bonne réponse est en vert.";info.className="du-info ko"}}catch(x){if(token===mine&&info)info.textContent=x.message}};
- const tick=()=>{if(token!==mine)return;const at=performance.now()-begin;
-  if(at<0){const n=Math.ceil(at/-1000);if(shown!=="c"+n){shown="c"+n;screen(s.title,h("div",{class:"du-count"},h("strong",{},String(n)),h("p",{},"Préparez-vous")))}}
-  else{const i=line.findIndex(w=>at<w.to+REVEAL);
-   if(i<0)return finish();
-   if(at<line[i].to){if(shown!=="q"+i){shown="q"+i;question(i)}const r=line[i].to-at;bar.style.width=`${r/(line[i].to-line[i].from)*100}%`;bar.classList.toggle("low",r<5000);left.textContent=Math.ceil(r/1000)+" s"}
-   else if(shown!=="r"+i){if(shown!=="q"+i)question(i);shown="r"+i;bar.style.width="0%";left.textContent="0 s";opts.forEach(b=>b.disabled=true);later(()=>reveal(i),900)}}
-  later(tick,200)};
- const finish=()=>{let tries=0;screen(s.title,h("p",{class:"du-lead"},"Calcul des résultats…"));
-  const load=async()=>{try{const n=await api("duelState",{code:s.code});if(token!==mine)return;s=n;results(n)}catch(x){if(token!==mine)return;if(!tries)screen(s.title,h("p",{class:"du-err"},x.message))}
-   if(++tries<4)later(load,4000)};
-  later(load,2800)};
- tick()}
+ let s=state;const begin=performance.now()+s.startsIn-(s.lag||0);
+ const next=()=>{if(token!==mine)return;const i=s.questions.findIndex(q=>!q.answered);i<0?finish():question(i)};
+ const countdown=()=>{if(token!==mine)return;const at=begin-performance.now();if(at<=0)return next();
+  const n=String(Math.ceil(at/1000)),el=root?.querySelector(".du-count strong");
+  el?el.textContent=n:screen(s.title,h("div",{class:"du-count"},h("strong",{},n),h("p",{},"Préparez-vous")));later(countdown,200)};
+ function question(i){const q=s.questions[i],limit=q.t*1000,bar=h("i"),left=h("span",{class:"du-left"}),info=h("p",{class:"du-info",role:"status"}),after=h("div",{class:"du-after"});
+  let end=null,answered=false;
+  const opts=q.o.map((o,j)=>h("button",{type:"button",class:"du-opt",disabled:true,onclick:()=>answer(j)},h("em",{},LETTERS[j]),h("span",{},o)));
+  screen(`Question ${i+1} / ${s.count}`,h("div",{class:"du-time"},h("div",{class:"du-track"},bar),left),h("div",{class:"du-q"},h("small",{},q.k),h("h3",{},q.s)),...opts,info,after);
+  const say=(t,c)=>{info.textContent=t;info.className="du-info "+(c||"")};
+  const retry=(label,f)=>after.replaceChildren(h("button",{type:"button",class:"px-go",onclick:()=>{after.replaceChildren();say("");f()}},label));
+  /* la question est déjà jouée ou la partie a changé : on repart de l'état du serveur */
+  const resync=async()=>{try{const n=await api("duelState",{code:s.code});if(token!==mine)return;s=n;next()}catch(x){say(x.message,"ko");retry("Réessayer",resync)}};
+  const forward=()=>after.replaceChildren(h("button",{type:"button",class:"px-go du-next",onclick:next},i===s.count-1?"Voir les résultats":"Question suivante"));
+  async function answer(j){if(answered)return;answered=true;opts.forEach((b,k)=>{b.disabled=true;if(k===j)b.classList.add("sel")});
+   try{const r=await api("duelAnswer",{code:s.code,i,choice:j});if(token!==mine)return;Object.assign(q,{answered:true,mine:r.late?null:j,a:r.a});if(r.good)window.pharmed?.count();
+     opts.forEach((b,k)=>b.className="du-opt"+(k===r.a?" good":k===j?" bad":" dim"));
+     say(r.good?`Juste : +${r.gained} points`:j===null||r.late?"Temps écoulé. La bonne réponse est en vert.":"Raté. La bonne réponse est en vert.",r.good?"ok":"ko");forward()}
+   catch(x){if(token!==mine)return;if(x.offline){say(x.message,"ko");retry("Renvoyer ma réponse",()=>{answered=false;answer(j)})}else if(x.status===409)resync();else say(x.message,"ko")}}
+  const tick=()=>{if(token!==mine||answered||!bar.isConnected)return;const r=Math.max(0,end-performance.now());
+   bar.style.width=`${r/limit*100}%`;bar.classList.toggle("low",r<5000);left.textContent=Math.ceil(r/1000)+" s";
+   if(r<=0)return answer(null);later(tick,200)};
+  const start=async()=>{try{const t=performance.now(),r=await api("duelQuestion",{code:s.code,i});if(token!==mine)return;
+     end=performance.now()+limit-r.elapsed-(performance.now()-t)/2;opts.forEach(b=>b.disabled=false);tick()}
+   catch(x){if(token!==mine)return;if(x.status===409)return resync();say(x.message,"ko");retry("Réessayer",start)}};
+  start()}
+ function finish(){screen(s.title,h("p",{class:"du-lead"},"Calcul des résultats…"));
+  const load=async()=>{try{const n=await api("duelState",{code:s.code});if(token!==mine)return;results(n,mine)}catch(x){if(token!==mine)return;screen(s.title,h("p",{class:"du-err"},x.message),h("button",{type:"button",class:"px-go",onclick:finish},"Réessayer"))}};
+  load()}
+ countdown()}
 
-function results(s){const me=s.players.findIndex(p=>p.me),p=s.players[me];
- screen("Résultats",h("div",{class:"du-card du-center"},h("span",{class:"du-cup"},window.ic("trophy",40)),h("h3",{},me===0?"Vous gagnez !":`Vous êtes ${me+1}e sur ${s.players.length}`),h("p",{class:"px-n"},`${p.good} / ${s.count} bonnes réponses · ${p.points.toLocaleString("fr-FR")} points`)),
-  h("div",{class:"du-card"},people(s.players,true)),
+/* le classement s'affiche dès qu'on a fini, et se complète à mesure que les autres terminent */
+function results(s,mine){const head=h("div",{class:"du-card du-center"}),board=h("div",{class:"du-card"}),note=h("p",{class:"px-n",role:"status"}),since=Date.now();
+ const paint=()=>{const me=s.players.findIndex(p=>p.me),p=s.players[me],waiting=s.players.filter(x=>!x.done).length;
+  head.replaceChildren(...[h("span",{class:"du-cup"},window.ic("trophy",40)),h("h3",{},!s.over?"Vous avez terminé":me===0&&s.players.length>1?"Vous gagnez !":s.players.length>1?`Vous êtes ${me+1}e sur ${s.players.length}`:"Partie terminée"),h("p",{class:"px-n"},`${p.good} / ${s.count} bonnes réponses · ${p.points.toLocaleString("fr-FR")} points · ${clock(p.ms)}`),s.over?null:h("p",{class:"px-n"},waiting>1?`${waiting} joueurs jouent encore : classement provisoire.`:"1 joueur joue encore : classement provisoire.")].filter(Boolean));
+  board.replaceChildren(people(s.players,s.count))};
+ paint();
+ screen("Résultats",head,board,note,
   h("details",{class:"du-card du-review"},h("summary",{},"Revoir les réponses"),...s.questions.map((q,i)=>h("div",{class:"du-rev"},h("small",{},`${i+1}. ${q.k} ${q.s}`),h("b",{},q.a===null?"":q.o[q.a]),q.mine===q.a?null:h("span",{},q.mine===null?"Sans réponse":"Votre réponse : "+q.o[q.mine])))),
-  h("button",{type:"button",class:"px-go",onclick:()=>{store(null);create()}},"Nouvelle partie"),h("button",{type:"button",class:"du-link",onclick:close},"Terminer"))}
+  h("button",{type:"button",class:"px-go",onclick:()=>{stop();store(null);create()}},"Nouvelle partie"),h("button",{type:"button",class:"du-link",onclick:close},"Terminer"));
+ const poll=async()=>{if(token!==mine||s.over)return;
+  if(Date.now()-since>600000){note.textContent="Actualisation en pause. Rouvrez la compétition pour voir la suite.";return}
+  if(document.visibilityState==="visible")try{const n=await api("duelState",{code:s.code});if(token!==mine)return;s=n;note.textContent="";paint()}catch(x){note.textContent=x.message;if(x.status===404)return}
+  later(poll,4000)};
+ later(poll,4000)}
 
 function open(){stop();const saved=store();if(saved)join(saved);else home()}
 window.duel={open,join:c=>{screen("Compétition",h("p",{class:"du-lead"},"Connexion à la partie…"));join(cleanCode(c))}};
@@ -112,6 +125,7 @@ const css=document.createElement("style");css.textContent=`#duel{position:fixed;
 .du-join{display:grid;grid-template-columns:1fr auto;gap:8px}.du-join .px-go{padding:0 20px}.du-code-in{min-width:0;font:700 22px ui-monospace,monospace;letter-spacing:.25em;text-align:center;text-transform:uppercase;border:2px solid transparent;border-radius:14px;background:var(--soft);color:var(--fg);outline:0}.du-code-in:focus{border-color:var(--acc)}
 .du-code{display:block;font:700 42px ui-monospace,monospace;letter-spacing:.18em;margin:6px 0}.du-inv{display:inline-flex;align-items:center;gap:8px}
 .du-list{list-style:none;margin:0;padding:0}.du-list li{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:12px}.du-list li.me{background:color-mix(in srgb,var(--acc) 14%,transparent)}.du-list i{width:28px;height:28px;flex:none;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}.du-list b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.du-list span{color:var(--mut);font-variant-numeric:tabular-nums}
+.du-after{display:grid;gap:10px}.du-after:empty{display:none}
 .du-time{display:flex;align-items:center;gap:10px}.du-track{flex:1;height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.du-track i{display:block;height:100%;width:100%;background:var(--acc);border-radius:9px;transition:width .2s linear}.du-track i.low{background:#E8710A}.du-left{font-variant-numeric:tabular-nums;font-weight:700;min-width:38px;text-align:right}
 .du-q{background:var(--card);border-radius:20px;padding:22px 16px;text-align:center}.du-q small{color:var(--mut);font-size:13px}.du-q h3{margin:8px 0 0;font-size:22px;line-height:1.3;overflow-wrap:anywhere;color:var(--fg);text-transform:none}
 .du-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid transparent;background:var(--card);color:var(--fg);border-radius:16px;padding:13px 14px;font:inherit;font-size:16px;cursor:pointer}.du-opt em{width:28px;height:28px;flex:none;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}.du-opt span{min-width:0;overflow-wrap:anywhere}.du-opt:disabled{cursor:default;color:var(--fg)}

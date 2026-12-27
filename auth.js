@@ -3,7 +3,7 @@
 const WILAYAS=["Adrar","Chlef","Laghouat","Oum El Bouaghi","Batna","Béjaïa","Biskra","Béchar","Blida","Bouira","Tamanrasset","Tébessa","Tlemcen","Tiaret","Tizi Ouzou","Alger","Djelfa","Jijel","Sétif","Saïda","Skikda","Sidi Bel Abbès","Annaba","Guelma","Constantine","Médéa","Mostaganem","M'Sila","Mascara","Ouargla","Oran","El Bayadh","Illizi","Bordj Bou Arreridj","Boumerdès","El Tarf","Tindouf","Tissemsilt","El Oued","Khenchela","Souk Ahras","Tipaza","Mila","Aïn Defla","Naâma","Aïn Témouchent","Ghardaïa","Relizane","Timimoun","Bordj Badji Mokhtar","Ouled Djellal","Béni Abbès","In Salah","In Guezzam","Touggourt","Djanet","El M'Ghair","El Meniaa","Aflou","Barika","El Kantara","Bir El Ater","El Aricha","Ksar Chellala","Aïn Ouessara","Messaad","Ksar El Boukhari","Bou Saâda","El Abiodh Sidi Cheikh"];
 const TELEGRAM="https://t.me/PharMedl"; // canal ; les messages privés s'activent dans ses réglages
 window.pharmedRef=()=>({WILAYAS,ROLES});
-const ROLES=[["etudiant","cap","Étudiant en médecine"],["interne","steth","Interne"],["resident","building","Résident"],["generaliste","user","Médecin généraliste"],["specialiste","search","Médecin spécialiste"],["pharmacien","pill","Pharmacien"],["autre","dots","Autre"]];
+const ROLES=[["etudiant","cap","Étudiant"],["interne","steth","Interne"],["resident","building","Résident"],["generaliste","user","Médecin généraliste"],["specialiste","search","Médecin spécialiste"],["pharmacien","pill","Pharmacien"],["autre","dots","Autre"]];
 const FEATURES=[["map","La carte des médicaments","Plus de 1 000 DCI du marché algérien, classées par système."],["target","Où ça agit","Un schéma et des tableaux comparatifs pour comprendre."],["list","Listes et classes","Liste I, Liste II, stupéfiants, générations et types."],["alert","Interactions","Vérifiez une ordonnance et les associations à éviter."],["layers","Mémoriser","Cartes, QCM et suivi de votre progression."],["sync","Sur tous vos appareils","Votre progression vous suit avec votre compte."]];
 const css=`
 .st-nav{justify-content:flex-start!important;gap:12px!important;text-decoration:none;color:var(--fg)!important;text-align:left}.st-nav>span{flex:1!important;min-width:0}.st-nav>.ic{color:var(--mut);opacity:.6}.st-ic{width:29px;height:29px;flex:none;border-radius:8px;display:grid;place-items:center;color:#fff;background:var(--t)}.st-out{color:#E5484D!important}.au-feats span{color:var(--acc)}.au-roles button span{color:var(--acc)}
@@ -97,13 +97,31 @@ function welcome(mode="signup"){const up=mode==="signup";
  card.querySelector("form").after(gbox);
  show([brand(),card],true);googleButton(gbox)}
 
+const FILIERES=["Médecine","Pharmacie","Médecine dentaire"];
+const SPECIALITES=["Anatomie pathologique","Anesthésie-réanimation","Biochimie","Cardiologie","Chirurgie cardiovasculaire","Chirurgie générale","Chirurgie maxillo-faciale","Chirurgie pédiatrique","Chirurgie plastique","Chirurgie thoracique","Chirurgie vasculaire","Dermatologie","Endocrinologie-diabétologie","Épidémiologie","Gastro-entérologie","Gynécologie-obstétrique","Hématologie","Histologie-embryologie","Immunologie","Maladies infectieuses","Médecine du travail","Médecine interne","Médecine légale","Médecine nucléaire","Médecine physique et réadaptation","Microbiologie","Néphrologie","Neurochirurgie","Neurologie","Oncologie médicale","Ophtalmologie","ORL","Orthopédie-traumatologie","Parasitologie-mycologie","Pédiatrie","Pharmacologie","Physiologie","Pneumo-phtisiologie","Psychiatrie","Radiologie","Radiothérapie","Réanimation médicale","Rhumatologie","Urgences médicales","Urologie"];
+/* précision selon la fonction : une liste (avec « Autre » à écrire), ou un champ libre */
+function precision(value,onchange){let role="";
+ const select=h("select",{}),input=h("input",{maxlength:80,enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur()}}});
+ const list=()=>role==="etudiant"?FILIERES:role==="specialiste"?SPECIALITES:null;
+ const api={select,input,title:"",
+  set(r,v){role=r;const l=list();api.title=r==="etudiant"?"Filière":r==="specialiste"?"Spécialité":"Précisez";
+   if(l){const other=v&&!l.includes(v);select.replaceChildren(h("option",{value:""},"Choisir…"),...l.map(x=>h("option",{value:x},x)),h("option",{value:"+"},"Autre"));select.value=other?"+":v||"";input.value=other&&v!=="Autre"?v:""}
+   else input.value=r==="autre"?v||"":"";
+   api.paint()},
+  paint(){const l=list(),free=role==="autre"||l&&select.value==="+";api.hasList=!!l;api.free=!!free;
+   select.required=role==="etudiant";input.required=role==="autre";input.placeholder=role==="autre"?"Votre profil":role==="etudiant"?"Votre filière":"Votre spécialité"},
+  get(){const l=list();if(!l)return role==="autre"?input.value.trim():"";return select.value==="+"?input.value.trim()||"Autre":select.value}};
+ select.addEventListener("change",()=>{api.paint();onchange()});input.addEventListener("change",()=>onchange());
+ api.set(value.role,value.detail||"");return api}
+
 function profileForm(label,after){let role=user.role||"";
- const detail=h("label",{},h("span",{},""),h("input",{name:"detail",maxlength:80,value:user.detail||""}));
- const sync=()=>{detail.hidden=!["specialiste","autre"].includes(role);detail.firstChild.textContent=role==="specialiste"?"Spécialité (facultatif)":"Précisez"};
- const roles=h("div",{class:"au-roles",role:"group","aria-label":"Vous êtes"},...ROLES.map(([v,i,t])=>h("button",{type:"button","data-v":v,"aria-pressed":String(v===role),onclick:e=>{role=v;for(const b of roles.children)b.setAttribute("aria-pressed",String(b.dataset.v===v));sync()}},h("span",{"aria-hidden":"true"},window.ic(i,24)),t)));
+ const spec=h("span",{},""),listBox=h("label",{},spec),freeBox=h("label",{},h("span",{},"Précisez"));
+ const sync=()=>{listBox.hidden=!spec.picker.hasList;freeBox.hidden=!spec.picker.free;spec.textContent=spec.picker.title+(role==="specialiste"?" (facultatif)":"")};
+ spec.picker=precision({role,detail:user.detail},()=>sync());listBox.append(spec.picker.select);freeBox.append(spec.picker.input);
+ const roles=h("div",{class:"au-roles",role:"group","aria-label":"Vous êtes"},...ROLES.map(([v,i,t])=>h("button",{type:"button","data-v":v,"aria-pressed":String(v===role),onclick:e=>{role=v;for(const b of roles.children)b.setAttribute("aria-pressed",String(b.dataset.v===v));spec.picker.set(v,v===user.role?user.detail||"":"");sync()}},h("span",{"aria-hidden":"true"},window.ic(i,24)),t)));
  const place=h("label",{},"Votre ville et pays",h("input",{name:"place",maxlength:60,value:user.place||"",placeholder:"Ex. : Tunis, Tunisie"}));
  const wil=h("select",{name:"wilaya",required:true},h("option",{value:""},"Choisir…"),...WILAYAS.map((n,i)=>h("option",{value:i+1},`${String(i+1).padStart(2,"0")} · ${n}`)));wil.append(h("option",{value:99},"Autre · hors d'Algérie"));wil.value=user.wilaya||"";const away=()=>{place.hidden=wil.value!=="99";place.lastChild.required=!place.hidden};wil.addEventListener("change",away);away();sync();
- return form([roles,detail,h("label",{},"Wilaya",wil),place],label,async d=>{const r=await api("profile",{...d,role,detail:["specialiste","autre"].includes(role)?d.detail:""});user=r.user;return after()})}
+ return form([roles,listBox,freeBox,h("label",{},"Wilaya",wil),place],label,async d=>{if(role==="etudiant"&&!spec.picker.get())throw new Error("Choisissez votre filière.");const r=await api("profile",{...d,role,detail:spec.picker.get()});user=r.user;return after()})}
 
 const onboarding=()=>show(h("div",{class:"au-card"},h("h2",{},`Bonjour ${user.name.split(" ")[0]}`),h("p",{},"Vous êtes… ?"),profileForm("Commencer",()=>{enter(user)})));
 
@@ -151,17 +169,18 @@ function account(){const back=document.activeElement;
  const row=(label,control)=>h("label",{class:"st-row"},h("span",{},label),control);
  const name=h("input",{value:user.name,maxlength:60,autocomplete:"name",enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}});
  const role=h("select",{},...ROLES.map(([v,i,t])=>h("option",{value:v},t)));role.value=user.role;
- const detail=h("input",{value:user.detail||"",maxlength:80,enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}}),detailRow=row("",detail);
+ const pick=precision(user,()=>save()),listRow=row("",pick.select),freeRow=row("Précisez",pick.input);
  const wil=h("select",{},...WILAYAS.map((n,i)=>h("option",{value:i+1},`${String(i+1).padStart(2,"0")} · ${n}`)));wil.append(h("option",{value:99},"Autre · hors d'Algérie"));wil.value=user.wilaya;
  const place=h("input",{value:user.place||"",maxlength:60,placeholder:"Ville, pays",enterkeyhint:"done",onkeydown:e=>{if(e.key==="Enter")e.target.blur()}}),placeRow=row("Ville et pays",place);
- const extra=()=>{const r=role.value;detailRow.hidden=!["specialiste","autre"].includes(r);detailRow.firstChild.textContent=r==="specialiste"?"Spécialité":"Précisez";detail.placeholder=r==="specialiste"?"Facultatif":"Obligatoire";placeRow.hidden=wil.value!=="99"};extra();
+ const extra=()=>{listRow.hidden=!pick.hasList;freeRow.hidden=!pick.free;listRow.firstChild.textContent=pick.title;placeRow.hidden=wil.value!=="99"};extra();
+ role.addEventListener("change",()=>pick.set(role.value,role.value===user.role?user.detail||"":""));
  const say=(text,kind="")=>{state.textContent=text;state.className="st-state "+kind};
  const save=()=>{extra();if(!name.value.trim())name.value=user.name;
-  if(role.value==="autre"&&!detail.value.trim())return say("Précisez votre profil pour l'enregistrer.","bad");
+  if(role.value==="autre"&&!pick.get())return say("Précisez votre profil pour l'enregistrer.","bad");
   if(wil.value==="99"&&!place.value.trim())return say("Indiquez votre ville et pays.","bad");
-  const data={name:name.value.trim(),role:role.value,detail:detailRow.hidden?"":detail.value.trim(),wilaya:wil.value,place:place.value.trim()},me=user;say("Enregistrement…");
+  const data={name:name.value.trim(),role:role.value,detail:pick.get(),wilaya:wil.value,place:place.value.trim()},me=user;say("Enregistrement…");
   saving=saving.then(async()=>{try{const r=await api("profile",data);if(!user||user.email!==me.email)return;user=r.user;keep("pharmed-user",user);title.textContent=user.name;shown.options[0].textContent=full();pic.textContent=avatar();const m=document.getElementById("au-me");if(m)m.textContent=avatar();say("Modifications enregistrées","ok")}catch(x){say(x.message,"bad")}})};
- for(const c of [name,role,detail,wil,place])c.addEventListener("change",save);
+ for(const c of [name,role,wil,place])c.addEventListener("change",save);
  const ranking=()=>window.classement?.()||null;
  const full=()=>{const[a,...z]=user.name.trim().split(/\s+/);return z.length?`${a} ${z.at(-1)[0].toUpperCase()}.`:a};
  const shown=h("select",{},h("option",{value:""},full()),h("option",{value:"1"},user.tag?`Anonyme #${user.tag}`:"Anonyme"));shown.value=user.anon?"1":"";
@@ -174,10 +193,10 @@ function account(){const back=document.activeElement;
  sheet.replaceChildren(h("div",{class:"st-back",onclick:e=>{if(e.target===e.currentTarget)close()}},h("div",{class:"st-panel"},
   h("div",{class:"st-bar"},h("h2",{},"Réglages"),done),
   h("div",{class:"st-me"},pic,title,h("p",{},user.email),h("p",{class:"st-sync",id:"au-sync"},window.pharmedSync?.status()||"")),
-  group("Profil",row("Nom",name),row("Vous êtes",role),detailRow,row("Wilaya",wil),placeRow),state,
+  group("Profil",row("Nom",name),row("Vous êtes",role),listRow,freeRow,row("Wilaya",wil),placeRow),state,
   group("Classement",ranking(),row("Afficher comme",shown)),
   appGroup(group),
-  group("Outils",window.duel?item("trophy","#E8890C","Compétition entre amis",()=>{close();window.duel.open()}):null,window.dose?item("calc","#1F9D55","Calculateur de dose",()=>{close();window.dose.open()}):null,user.admin&&window.pharmedPrix?item("tag","#8B5CF6","Prix proposés à valider",()=>{close();window.pharmedPrix.review()}):null,user.admin&&window.pharmedAdmin?item("chart","#0A84FF","Tableau de bord",()=>{close();window.pharmedAdmin()}):null),
+  group("Outils",window.duel?item("trophy","#E8890C","Compétition entre amis",()=>{close();window.duel.open()}):null,window.ordo?.allowed(user)?item("rx","#2F7BF6","Rédiger une ordonnance",()=>{close();window.ordo.open()}):null,window.dose?item("calc","#1F9D55","Calculateur de dose",()=>{close();window.dose.open()}):null,user.admin&&window.pharmedPrix?item("tag","#8B5CF6","Prix proposés à valider",()=>{close();window.pharmedPrix.review()}):null,user.admin&&window.pharmedAdmin?item("chart","#0A84FF","Tableau de bord",()=>{close();window.pharmedAdmin()}):null),
   group("Aide",item("chat","#0A84FF","Signaler ou suggérer",()=>{close();window.pharmedReport()}),item("send","#2AA1DA","Nous contacter sur Telegram",null,TELEGRAM),item("share","#5E5CE6","Partager avec vos amis",()=>window.pharmedShare?.()),item("shield","#8E8E93","Politique de confidentialité",null,"privacy.html")),
   user.pwd===false?null:group("Sécurité",more("Changer le mot de passe",[field("Mot de passe actuel",{name:"current",type:"password",autocomplete:"current-password"}),field("Nouveau mot de passe (8 caractères minimum)",{name:"password",type:"password",autocomplete:"new-password"})],"Mettre à jour",async d=>{await api("password",d);return"Mot de passe changé."})),
   group("",h("button",{class:"st-row st-center st-out",type:"button",onclick:async()=>{await window.pharmedSync?.flush();try{await api("logout")}catch{keep("pharmed-out",1)}leave()}},"Se déconnecter")))));

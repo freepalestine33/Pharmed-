@@ -212,6 +212,7 @@ body:has(#v-map:not([hidden])):has(#fiche.tall:not([hidden])):not(.fiche-hidden)
 <script src="prix.js"></script>
 <script src="partage.js"></script>
 <script src="duel.js"></script>
+<script src="ordo.js"></script>
 <script>
 try{const t=localStorage.getItem("pharmed-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 const $=s=>document.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n==="on"?e.addEventListener("click",v):e.setAttribute(n,v);e.append(...k.filter(x=>x!=null));return e};
@@ -419,7 +420,7 @@ function home(){cur=null;const g=el("select",{"aria-label":"Système",id:"sg"},.
   el("section",{class:"panel"},g,s,
    el("div",{class:"levels",role:"img","aria-label":lv.map((n,i)=>`${names[i]} ${n}`).join(", ")},...lv.map((n,i)=>n?el("i",{class:"lv"+i,style:`flex:${n}`}):null)),
    el("div",{class:"legend-lv"},...lv.map((n,i)=>el("span",{},el("i",{class:"lv"+i}),`${names[i]} ${n}`)))),
-  el("div",{class:"modes"},mode("Cartes","Retourner et s'auto-évaluer","cards",()=>cards()),mode("QCM","Quatre choix, réponse immédiate","quiz",()=>quiz()),mode("Interactions","Peut-on les associer ?","link",()=>ddiQuiz()),mode("Compétition","Défiez vos amis en direct","trophy",()=>window.duel?.open())),
+  el("div",{class:"modes"},mode("Cartes","Retourner et s'auto-évaluer","cards",()=>cards()),mode("QCM","Quatre choix, réponse immédiate","quiz",()=>quiz()),mode("Interactions","Peut-on les associer ?","link",()=>ddiQuiz()),mode("Compétition","Défiez vos amis en direct","trophy",()=>window.duel?.open()),window.ordo?.allowed()?mode("Ordonnance","Apprendre à bien la rédiger","rx",()=>window.ordo.open()):null),
   el("p",{class:"muted center"},"Une DCI est acquise après 3 bonnes réponses d'affilée."))}
 let run=null,cur=null,placed=false; // cur = série en cours
 const startRun=n=>run={res:Array(n).fill(null),streak:0,best:0,gained:[],missed:[]};
